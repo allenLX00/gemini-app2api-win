@@ -50,10 +50,10 @@ func TestScaleAndScroll(t *testing.T) {
 
 func TestCompactAgentPanel(t *testing.T) {
 	p, c := layout(760)
-	if len(p) > 40 || fullHeight >= 1200 || len(c) != 4 || c[3].h > 260 {
+	if len(p) > 40 || fullHeight >= 1200 || len(c) != 4 || c[3].h > 280 {
 		t.Fatalf("agent list grew: %d %+v", len(p), c)
 	}
-	for _, id := range []int{idAgentSelect, idAgentState, idAgentCopy, idAgentInstall, idAgentRestore, idModelSelect, idTestModel, idOpenCodeAPI} {
+	for _, id := range []int{idAgentSelect, idAgentState, idAgentCopy, idAgentInstall, idAgentRestore, idAddon, idModelSelect, idTestModel, idOpenCodeAPI} {
 		n := 0
 		for _, s := range p {
 			if s.id == id {

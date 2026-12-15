@@ -200,6 +200,7 @@ func paint(v view) {
 	enable(buttons[109], v.online && !busy && !closing)
 	updateModelPanel()
 	updateAgentRows()
+	enable(buttons[idAddon], !busy && !closing && !addonBusy)
 }
 func updateModelPanel() {
 	title := "选择模型 ▾"
@@ -244,6 +245,7 @@ func dispatch(t task) {
 
 // Automatic checks do not change the UI or disable its controls while in flight.
 func timerTick(h uintptr) {
+	finishAddon()
 	select {
 	case v := <-results:
 		if closing {
@@ -406,6 +408,8 @@ func wndproc(h uintptr, m uint32, w, l uintptr) uintptr {
 		}
 		id := int(w & 0xffff)
 		switch id {
+		case idAddon:
+			addonMenu()
 		case idAgentSelect:
 			selectAgentMenu()
 		case idAgentCopy:
@@ -480,6 +484,10 @@ func wndproc(h uintptr, m uint32, w, l uintptr) uintptr {
 		timerTick(h)
 		return 0
 	case 0x10:
+		if addonBusy {
+			message("扩展操作正在运行，为保护安装文件，请在操作结束后退出。")
+			return 0
+		}
 		if !closing {
 			if api(u32, "MessageBoxW", h, ptr("关闭软件将停止 API 与 MCP 服务，其他 Agent 暂时无法调用。确定退出？"), ptr("退出确认"), 0x24) != 6 {
 				return 0

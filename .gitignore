@@ -2,3 +2,4 @@
 /upstream/
 *.exe
 .env
+/antigravity-upstream/

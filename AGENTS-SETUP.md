@@ -1,4 +1,4 @@
-# Agent 接入 · 0.5.0
+# Agent 接入 · 0.6.0
 
 Windows 本机使用。首先打开 Manager，完成 Google 登录与本地 MCP 自检。在「Agent 接入管理」中点击当前客户端名称的下拉选择按钮。8 个客户端均可生成带真实密钥的专用配置。配置文件存在不等于客户端已安装或已连接；以客户端实际工具列表和调用结果为准。
 
@@ -57,3 +57,7 @@ Windows 本机使用。首先打开 Manager，完成 Google 登录与本地 MCP 
 在 Manager 的主模型 API 区选择模型并点击测试，确认有效响应后复制主模型配置。填入支持 OpenAI Chat Completions 兼容接口的客户端。Antigravity 桌面不能因此获得账号资格或恢复额度；MCP 不替换其主模型。
 
 OpenCode V2：点击 OpenCode API，手动合并复制出的 `providers.gemini-local`，在 OpenCode `/connect` 选择该 provider，填入 Manager 密钥，然后选中 `gemini-local/<模型ID>`。模板使用官方 V2 `@opencode/ai/providers/openai-compatible` package；不自动修改现有 provider 或默认模型。V1 配置结构不同，不直接导入。文档：https://opencode.ai/docs/providers/ 。其他客户端是否可用自定义主模型地址请以实际版本为准；本版对八款客户端保留的是 MCP 专用配置，而非八款主模型 API 专用配置。
+
+## Antigravity 主模型（非 MCP）
+
+请阅读 [ANTIGRAVITY-SETUP.md](ANTIGRAVITY-SETUP.md)，这是可选的非官方扩展，不会自动安装。

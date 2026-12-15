@@ -75,11 +75,12 @@ func layout(width int) ([]placement, []bounds) {
 	add(idAgentCopy, in, 964, third, 36, true, 0)
 	add(idAgentInstall, in+third+8, 964, third, 36, true, 0)
 	add(idAgentRestore, in+2*(third+8), 964, inner-2*(third+8), 36, true, 0)
-	add(idFooter, x, 1036, w, 42, false, 3)
-	return p, []bounds{{x, 100, w, 202}, {x, 308, w, 240}, {x, 556, w, 222}, {x, 790, w, 230}}
+	add(idAddon, in, 1010, inner, 36, true, 0)
+	add(idFooter, x, 1076, w, 42, false, 3)
+	return p, []bounds{{x, 100, w, 202}, {x, 308, w, 240}, {x, 556, w, 222}, {x, 790, w, 274}}
 }
 
-const fullHeight = 1090
+const fullHeight = 1130
 const idAgents = 212
 const idAgentHint = 213
 
@@ -95,6 +96,7 @@ const (
 	idAgentCopy
 	idAgentInstall
 	idAgentRestore
+	idAddon
 )
 
 func scaled(v, dpi int) int {

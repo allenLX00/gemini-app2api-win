@@ -1,5 +1,5 @@
 # Windows build machine only; end users do not need PowerShell or these tools.
-param([string]$UpstreamDir = "$PSScriptRoot\upstream")
+param([string]$UpstreamDir = "$PSScriptRoot\upstream", [string]$AddonDir = "$PSScriptRoot\antigravity-upstream")
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $env:CGO_ENABLED = '0'
@@ -39,9 +39,35 @@ try {
   go build -trimpath -ldflags '-s -w' -o "$out\gemini-mcp-bridge.exe" ./cmd/bridge
   if ($LASTEXITCODE -ne 0) { throw 'Bridge build failed' }
 } finally { Pop-Location }
-Copy-Item "$PSScriptRoot\README.md", "$PSScriptRoot\UI-ACCEPTANCE.md", "$PSScriptRoot\AGENTS-SETUP.md", "$PSScriptRoot\LICENSE" -Destination $out
+Copy-Item "$PSScriptRoot\README.md", "$PSScriptRoot\UI-ACCEPTANCE.md", "$PSScriptRoot\AGENTS-SETUP.md", "$PSScriptRoot\ANTIGRAVITY-SETUP.md", "$PSScriptRoot\LICENSE" -Destination $out
+# Build optional Antigravity addon from the checked-out upstream; never download at app startup.
+$addonCommit = (git -C $AddonDir rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $addonCommit -notmatch '^[a-f0-9]{40}$') { throw 'Invalid addon checkout' }
+$addonZip = Join-Path $dist 'addon-source.zip'
+git -C $AddonDir archive --format=zip --output=$addonZip $addonCommit
+if ($LASTEXITCODE -ne 0) { throw 'Addon archive failed' }
+Expand-Archive -LiteralPath $addonZip -DestinationPath "$out\addon"
+if (Test-Path "$out\addon\.env") { throw 'Refuse to bundle an addon .env' }
+Push-Location "$out\addon"
+try {
+  $env:NODE_OPTIONS = $null
+  $env:NODE_PATH = $null
+  npm ci --ignore-scripts --include=dev
+  if ($LASTEXITCODE -ne 0) { throw 'Addon dependency install failed' }
+  npm run build
+  if ($LASTEXITCODE -ne 0) { throw 'Addon build failed' }
+  npm test
+  if ($LASTEXITCODE -ne 0) { throw 'Addon upstream test failed' }
+  # Required ASAR packer is a devDependency; do not npm prune --omit=dev.
+  foreach ($file in @('LICENSE','dist/desktop.js','scripts/deploy.mjs','scripts/ide.mjs','scripts/desktop-service.mjs','node_modules/@electron/asar/package.json')) {
+    if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing addon file: $file" }
+  }
+  & "$out\runtime\node.exe" scripts/deploy.mjs --help
+  if ($LASTEXITCODE -ne 0) { throw 'Bundled addon CLI failed' }
+} finally { Pop-Location }
+$addonVersion = (Get-Content "$out\addon\package.json" -Raw | ConvertFrom-Json).version
 $upstreamVersion = (Get-Content "$out\gateway\package.json" -Raw | ConvertFrom-Json).version
-@("Manager=0.5.0", "UpstreamCommit=$commit", "UpstreamVersion=$upstreamVersion", "Node=$nodeVersion", "NodeZipSHA256=$expected", "Go=$(go version)") | Set-Content "$out\BUILDINFO.txt" -Encoding utf8
+@("Manager=0.6.0", "AddonCommit=$addonCommit", "AddonVersion=$addonVersion", "UpstreamCommit=$commit", "UpstreamVersion=$upstreamVersion", "Node=$nodeVersion", "NodeZipSHA256=$expected", "Go=$(go version)") | Set-Content "$out\BUILDINFO.txt" -Encoding utf8
 # Actual bundled gateway, without credentials or generation calls. Do not release on failure.
 $report = "$out\SMOKE-TEST.txt"
 $p = Start-Process -FilePath "$out\GeminiMCPManager.exe" -ArgumentList @('--smoke-test', ('"' + $report + '"')) -Wait -PassThru
@@ -51,7 +77,15 @@ $bridgeVersion = & "$out\gemini-mcp-bridge.exe" -version
 if ($LASTEXITCODE -ne 0 -or $bridgeVersion -ne '0.1.0') { throw 'Bridge executable smoke failed' }
 # No downloads or installation occur at end-user startup.
 $zip = Join-Path $dist 'GeminiMCPManager-windows-x64.zip'
-Compress-Archive -Path $out -DestinationPath $zip -CompressionLevel Optimal
+# bsdtar preserves hidden files and handles large dependency trees better than Compress-Archive.
+& tar.exe -a -c -f $zip -C $dist GeminiMCPManager
+if ($LASTEXITCODE -ne 0) { throw 'Portable ZIP failed' }
+# Verify expected files are present in the actual archive.
+$entries = @(tar.exe -tf $zip)
+if ($LASTEXITCODE -ne 0) { throw 'ZIP listing failed' }
+foreach ($entry in @('GeminiMCPManager/GeminiMCPManager.exe','GeminiMCPManager/runtime/node.exe','GeminiMCPManager/addon/scripts/deploy.mjs','GeminiMCPManager/addon/node_modules/@electron/asar/package.json')) {
+  if ($entries -notcontains $entry) { throw "Missing ZIP entry: $entry" }
+}
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  GeminiMCPManager-windows-x64.zip" | Set-Content "$zip.sha256" -Encoding ascii
 Write-Host "Built $zip"

@@ -1,4 +1,4 @@
-# Gemini MCP Manager 0.5.0 · Fluent · Windows 便携版
+# Gemini MCP Manager 0.6.0 · Fluent · Windows 便携版
 
 基于 [ShawTim/gemini-app2api](https://github.com/ShawTim/gemini-app2api) 的非官方本地桌面管理器。适用个人、可信的 Windows 10/11 x64 电脑。使用自己的合格 Google 账号，遵守服务条款。不会附带账号、用户 token 或订阅额度。
 
@@ -10,6 +10,12 @@
 4. 回到桌面窗口，「检测连接」或等自动检测。在 MCP 本地协议自检通过后，在「Agent 接入管理」下拉菜单中选取八款客户端中的一款，点击「复制配置」或「一键接入」。先关闭目标客户端，确认路径，写入后重启客户端。DeepSeek Harness 和已有 Codex TOML 使用安全的手动接入方式。不要把真实密钥提交到 GitHub 或聊天中。详见 [AGENTS-SETUP.md](AGENTS-SETUP.md)。
 
 程序最小化后继续运行；退出或停止服务时，所有 Agent 将暂时无法调用。本地账号与 API 密钥由上游保存到 `%LOCALAPPDATA%\GeminiMCPManager\gateway-state`，更新软件或更换解压目录不会自动删除数据。请不要复制或公开此目录；其中可能包含 OAuth 凭证。若手动移动软件，stdio 的 EXE 路径变化，需要重新复制配置。
+
+## v0.6.0 可选 Antigravity 主模型扩展（实验性）
+
+Agent 下拉面板仍只显示当前客户端。新增一个「Antigravity 主模型扩展」菜单，区分独立 App 与 IDE；支持复制当前模型的 Import JSON、路径确认、只读兼容性检查、显式安装与恢复、IDE 代理管理。未启用时不修改客户端。非官方扩展涉及本地程序修改与代理转发，存在账号、更新与安全风险，不解除资格检查或额度限制。详见 [ANTIGRAVITY-SETUP.md](ANTIGRAVITY-SETUP.md)。
+
+**升级到 v0.6.0 的扩展功能必须下载完整便携包**，因为增加了 `addon/`。仅替换 EXE 可以使用旧功能/复制 JSON，不能安装或恢复扩展。Google 账号及网关密钥保持原数据目录。IDE 代理独立运行，可在菜单中手动停止。
 
 ## v0.5.0 紧凑 Agent 面板、API 与 MCP 双模式
 
@@ -50,7 +56,7 @@ v0.4.0 每约 5 秒自动检测时会禁用按钮并整窗重绘，检测结束�
 
 将源码 ZIP 解压到新的 GitHub 仓库根目录，包括隐藏的 `.github/workflows/windows.yml`。推送后自动运行 `Build Windows portable app`，也可在 Actions 页面手动运行。手动输入 `upstream_ref` 可锁定上游 commit；默认 main，在每次构建后通过 `BUILDINFO.txt` 记录实际 commit、上游版本、Node 版本及校验值。为可重复构建，后续应指定同一 commit；Node 24 采用构建时最新补丁版，也会记录实际版本。
 
-CI 下载上游源码、官方 Node 24 Windows x64 ZIP，校验官方 SHA256（经 HTTPS 获取，不等价于独立签名审计）。Go 仅使用标准库，`CGO_ENABLED=0`，Win32 GUI 和 stdio 两个 EXE 均由 Go 生成。上游目前无 npm 生产依赖，因此不运行 npm install。打包后自动启动真实随包网关，以临时独立数据目录测试 admin session、API key 创建与复用、MCP initialize、tools/list 及 /v1/models；不调用真实 Google 模型、不使用账号。失败时 workflow 不发布正常 artifact，检查 `build-diagnostics` 及日志。
+CI 下载上游源码、官方 Node 24 Windows x64 ZIP，校验官方 SHA256（经 HTTPS 获取，不等价于独立签名审计）。Go 仅使用标准库，`CGO_ENABLED=0`，Win32 GUI 和 stdio 两个 EXE 均由 Go 生成。Gemini App2API 仍沿用原打包方式；新增 Antigravity 扩展通过 `npm ci --ignore-scripts --include=dev`、`npm run build`、`npm test` 构建，保留 ASAR 等必要 devDependency 及许可证，并运行随包 Node 的 CLI 检查。`addon_ref` 可指定扩展提交，默认 main，实际提交记录在 BUILDINFO。打包后自动启动真实随包网关，以临时独立数据目录测试 admin session、API key 创建与复用、MCP initialize、tools/list 及 /v1/models；不调用真实 Google 模型、不使用账号。失败时 workflow 不发布正常 artifact，检查 `build-diagnostics` 及日志。
 
 ## 常见问题
 
@@ -62,7 +68,7 @@ CI 下载上游源码、官方 Node 24 Windows x64 ZIP，校验官方 SHA256（�
 
 ## 许可证
 
-桌面管理器及 Go bridge 使用本仓库 LICENSE；随包的上游 MIT LICENSE 和 Node.js LICENSE 保留在各自目录。未签名便携版，无安装器、自动更新和系统服务。关闭程序后不会常驻。
+桌面管理器及 Go bridge 使用本仓库 LICENSE；随包的上游 MIT LICENSE 和 Node.js LICENSE 保留在各自目录。未签名便携版，无安装器、自动更新和系统服务。关闭 Manager 后原网关停止；若已启动可选 IDE 代理，它独立运行，可在扩展菜单停止。
 
 ## Windows 11 界面（0.5.0）
 

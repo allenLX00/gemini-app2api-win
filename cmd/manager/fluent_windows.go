@@ -164,6 +164,7 @@ func initUI() bool {
 	actions[idAgentCopy] = "复制配置"
 	actions[idAgentInstall] = "一键接入"
 	actions[idAgentRestore] = "恢复"
+	actions[idAddon] = "Antigravity 主模型扩展 ▾"
 	slots, panels = layout(760)
 	for _, p := range slots {
 		class := "STATIC"

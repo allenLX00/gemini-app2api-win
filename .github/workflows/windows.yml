@@ -13,13 +13,17 @@ on:
         description: 'Upstream git commit SHA or ref (main if omitted)'
         required: false
         default: 'main'
+      addon_ref:
+        description: 'Antigravity addon commit SHA or ref (main if omitted)'
+        required: false
+        default: 'main'
       publish_release:
         description: '同时发布到 GitHub Releases（需要 tag，或填下面的 release_tag）'
         type: boolean
         required: false
         default: false
       release_tag:
-        description: 'publish_release=true 时使用的 tag 名，例如 v0.4.0'
+        description: 'publish_release=true 时使用的 tag 名，例如 v0.6.0'
         required: false
         default: ''
 permissions:
@@ -27,7 +31,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    # v0.6.0 起需额外构建 Antigravity addon（npm ci + build + test），耗时更长
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +42,12 @@ jobs:
           repository: ShawTim/gemini-app2api
           ref: ${{ inputs.upstream_ref || 'main' }}
           path: upstream
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: vahapogut/antigravity-add-model
+          ref: ${{ inputs.addon_ref || 'main' }}
+          path: antigravity-upstream
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
@@ -90,9 +101,9 @@ jobs:
   # contents: write 权限；把权限限定在这个 job 上，避免整个 workflow 都拿到写权限。
   #
   # 触发条件（满足任一）：
-  #   1. 推送 v* tag（最常用：`git tag v0.4.0 && git push origin v0.4.0`）
+  #   1. 推送 v* tag（最常用：`git tag v0.6.0 && git push origin v0.6.0`）
   #   2. 手动 workflow_dispatch 且勾选 publish_release
-  # 必须等 windows job 成功，否则会把失败/半成品发到 Release 上。
+  # 必须等 windows 与 race job 成功，否则会把失败/半成品发到 Release 上。
   release:
     needs: [windows, race]
     runs-on: ubuntu-latest

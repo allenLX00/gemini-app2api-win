@@ -21,7 +21,7 @@ import (
 
 const origin = "http://127.0.0.1:18989"
 const keyLabel = "Gemini MCP Manager"
-const version = "0.5.0"
+const version = "0.6.0"
 
 type gateway struct {
 	base   string
