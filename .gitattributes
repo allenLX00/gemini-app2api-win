@@ -1,0 +1,35 @@
+# 统一行尾，避免在不同平台检出时被转换。
+#
+# 为什么需要这个文件：
+#   Windows Git 默认 core.autocrlf=true，检出时会把 LF 转成 CRLF。
+#   而 `gofmt -l` 要求 Go 源码必须是 LF 行尾，CRLF 会被判定为"未格式化"，
+#   导致 CI 的 "Format, vet, and test on Windows" 步骤直接失败
+#   （2026-12-15 首次推送即因此挂掉，16 个 .go 文件全部被判未格式化）。
+#
+# 因此这里对所有文本文件强制 eol=lf，让 Windows runner 也检出 LF。
+
+* text=auto eol=lf
+
+# Go 源码与模块文件：gofmt 强依赖 LF
+*.go   text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+
+# 脚本与配置：均为 LF 友好
+*.mjs  text eol=lf
+*.js   text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.md   text eol=lf
+*.txt  text eol=lf
+
+# PowerShell 脚本在 pwsh 7 下可正常处理 LF，保持 LF 以免与仓库其余部分不一致
+*.ps1  text eol=lf
+
+# 二进制产物不得被行尾转换污染
+*.zip   binary
+*.exe   binary
+*.png   binary
+*.jpg   binary
+*.ico   binary
