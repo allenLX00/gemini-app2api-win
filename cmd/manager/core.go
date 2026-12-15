@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,7 +21,7 @@ import (
 
 const origin = "http://127.0.0.1:18989"
 const keyLabel = "Gemini MCP Manager"
-const version = "0.4.0"
+const version = "0.5.0"
 
 type gateway struct {
 	base   string
@@ -35,6 +36,9 @@ func newGateway(base string) *gateway {
 	return &gateway{base: base, client: &http.Client{Transport: tr, Jar: jar, Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 func (g *gateway) request(method, path string, data any, key string, out any) error {
+	return g.requestContext(context.Background(), method, path, data, key, out)
+}
+func (g *gateway) requestContext(ctx context.Context, method, path string, data any, key string, out any) error {
 	var body io.Reader
 	if data != nil {
 		b, e := json.Marshal(data)
@@ -43,7 +47,7 @@ func (g *gateway) request(method, path string, data any, key string, out any) er
 		}
 		body = bytes.NewReader(b)
 	}
-	r, e := http.NewRequest(method, g.base+path, body)
+	r, e := http.NewRequestWithContext(ctx, method, g.base+path, body)
 	if e != nil {
 		return e
 	}
@@ -69,6 +73,11 @@ func (g *gateway) request(method, path string, data any, key string, out any) er
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var failure struct{ Error struct{ Code string } }
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&failure)
+		if validID(failure.Error.Code) {
+			return fmt.Errorf("%s: HTTP %d (%s)", path, resp.StatusCode, failure.Error.Code)
+		}
 		return fmt.Errorf("%s: HTTP %d", path, resp.StatusCode)
 	}
 	if out == nil {

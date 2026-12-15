@@ -20,6 +20,9 @@ var uiReady bool
 var skin palette
 var slots []placement
 var panels []bounds
+var layoutActive, layoutValid bool
+var lastLayout struct{ w, h, scroll, dpi int }
+var placed = map[int]bounds{}
 
 type rect struct{ L, T, R, B int32 }
 type paintStruct struct {
@@ -74,7 +77,11 @@ func setDwm(attr int, v uint32) {
 	api(dwm, "DwmSetWindowAttribute", window, attr, unsafe.Pointer(&v), 4)
 }
 func updateTheme() {
-	skin = getPalette()
+	next := getPalette()
+	if next == skin && brushes[0] != 0 && brushes[1] != 0 {
+		return
+	}
+	skin = next
 	dark := uint32(0)
 	if skin.dark {
 		dark = 1
@@ -111,7 +118,7 @@ func remakeFonts() {
 		}
 	}
 	for _, p := range slots {
-		api(u32, "SendMessageW", controls[p.id], 0x30, fonts[p.font], 1)
+		api(u32, "SendMessageW", controls[p.id], 0x30, fonts[p.font], 0)
 	}
 	for _, f := range old {
 		if f != 0 && f != api(gdi, "GetStockObject", 17) {
@@ -121,6 +128,9 @@ func remakeFonts() {
 }
 func releaseUI() {
 	uiReady = false
+	layoutValid = false
+	clear(placed)
+	clear(renderedText)
 	for _, f := range fonts {
 		if f != 0 && f != api(gdi, "GetStockObject", 17) {
 			api(gdi, "DeleteObject", f)
@@ -138,21 +148,22 @@ func initUI() bool {
 		dpi = int(d)
 	}
 	// Native BUTTON and read-only EDIT preserve MSAA roles, focus and keyboard input.
-	labels := map[int]string{idTitle: "Gemini MCP Manager", idSubtitle: "本地 Agent 接入中心", idService: "服务与 Google 账号", idStatus: "正在启动内置服务…", idDetail: "首次运行需要 Google 授权。", idConnect: "连接其他 Agent", idHint: "复制完整配置（包含地址和认证密钥）。", idAddress: origin + "/mcp", idMore: "其他接入方式", idFeedback: "登录后将自动检测并启用复制按钮。", idFooter: "仅限本机使用 · 最小化继续运行；关闭窗口将停止服务。"}
-	actions := map[int]string{101: "Google 登录 / 账号管理", 103: "检测连接", 108: "启动/重启", 109: "停止服务", 104: "复制完整 MCP 配置", 105: "复制地址", 106: "复制密钥", 107: "复制 stdio 配置", 111: "复制 Codex TOML", 110: "复制 OpenAI API 配置"}
-	actions[idMore] = "选择 Agent / 一键接入 ↓"
+	labels := map[int]string{idTitle: "Gemini MCP Manager", idSubtitle: "本地 Agent 接入中心", idService: "服务与 Google 账号", idStatus: "正在启动内置服务…", idDetail: "首次运行需要 Google 授权。", idConnect: "连接其他 Agent", idHint: "已有主模型的 Agent 可通过 MCP 调用 Gemini。", idAddress: origin + "/mcp", idMore: "其他接入方式", idFeedback: "登录后将自动检测并启用复制按钮。", idFooter: "仅限本机使用 · 最小化继续运行；关闭窗口将停止服务。"}
+	actions := map[int]string{101: "Google 登录 / 账号管理 ▾", 103: "检测连接", 108: "启动/重启", 109: "停止服务", 104: "复制完整 MCP 配置", 105: "复制地址", 106: "复制密钥", 107: "复制 stdio 配置", 111: "复制 Codex TOML", 110: "复制主模型 API 配置"}
+	labels[idConnect] = "MCP 工具接入"
+	labels[idAPI] = "主模型 API 接入"
+	labels[idAPIAddress] = origin + "/v1"
+	labels[idModelResult] = "尚未测试真实模型（手动测试会消耗额度）。"
+	actions[idModelSelect] = "选择模型 ▾"
+	actions[idTestModel] = "测试模型"
+	actions[idOpenCodeAPI] = "OpenCode API"
 	labels[idAgents] = "Agent 接入管理"
-	labels[idAgentHint] = "复制专用配置，或关闭目标客户端后安全写入。恢复不覆盖后来改动。"
-	for i, a := range agentProfiles {
-		labels[agentID(i, 0)] = a.name + "  ·  " + a.transport
-		labels[agentID(i, 1)] = "尚未检查"
-		actions[agentID(i, 2)] = "复制配置"
-		actions[agentID(i, 3)] = "一键接入"
-		actions[agentID(i, 4)] = "恢复"
-		if a.format == "dsh" {
-			actions[agentID(i, 3)] = "接入说明"
-		}
-	}
+	labels[idAgentHint] = "选择客户端，仅显示当前客户端的操作。"
+	labels[idAgentState] = "尚未检查"
+	actions[idAgentSelect] = agentProfiles[0].name + "  ▾"
+	actions[idAgentCopy] = "复制配置"
+	actions[idAgentInstall] = "一键接入"
+	actions[idAgentRestore] = "恢复"
 	slots, panels = layout(760)
 	for _, p := range slots {
 		class := "STATIC"
@@ -173,6 +184,7 @@ func initUI() bool {
 			return false
 		}
 		controls[p.id] = h
+		renderedText[h] = s
 		if class == "BUTTON" {
 			buttons[p.id] = h
 		}
@@ -187,9 +199,26 @@ func initUI() bool {
 	relayout()
 	return true
 }
+
+// Layout/theme changes invalidate once, without synchronous drawing. The
+// parent and owner-drawn buttons paint their complete surface in memory.
+// Native STATIC/EDIT need background erasure after a no-redraw move.
 func redraw() {
-	if uiReady {
-		api(u32, "RedrawWindow", window, 0, 0, 0x0001|0x0080)
+	if !uiReady {
+		return
+	}
+	api(u32, "RedrawWindow", window, 0, 0, 0x0001|0x0040|0x0020) // INVALIDATE | NOCHILDREN | NOERASE
+	for id, h := range controls {
+		erase := 1
+		if buttons[id] != 0 {
+			erase = 0
+		}
+		api(u32, "InvalidateRect", h, 0, erase)
+	}
+}
+func invalidate(h uintptr) {
+	if h != 0 {
+		api(u32, "InvalidateRect", h, 0, 0)
 	}
 }
 func clientSize() (int, int) {
@@ -198,25 +227,65 @@ func clientSize() (int, int) {
 	return int(r.R) * 96 / dpi, int(r.B) * 96 / dpi
 }
 func relayout() {
-	if !uiReady {
+	if !uiReady || layoutActive {
 		return
 	}
 	w, h := clientSize()
-	if h <= 0 {
+	if h <= 0 || w <= 0 {
+		return
+	}
+	// SetScrollInfo may synchronously generate WM_SIZE. Guard reentry.
+	layoutActive = true
+	defer func() { layoutActive = false }()
+	scrollY = clampScroll(scrollY, h)
+	if layoutValid && lastLayout.w == w && lastLayout.h == h && lastLayout.scroll == scrollY && lastLayout.dpi == dpi {
+		return
+	}
+	si := scrollInfo{Size: uint32(unsafe.Sizeof(scrollInfo{})), Mask: 0x17, Max: fullHeight - 1, Page: uint32(h), Pos: int32(scrollY)}
+	api(u32, "SetScrollInfo", window, 1, unsafe.Pointer(&si), 1)
+	// Scrollbar visibility can change the client width.
+	w, h = clientSize()
+	if w <= 0 || h <= 0 {
 		return
 	}
 	viewportHeight = h
 	scrollY = clampScroll(scrollY, h)
 	slots, panels = layout(w)
-	si := scrollInfo{Size: uint32(unsafe.Sizeof(scrollInfo{})), Mask: 0x17, Max: fullHeight - 1, Page: uint32(h), Pos: int32(scrollY)}
-	api(u32, "SetScrollInfo", window, 1, unsafe.Pointer(&si), 1)
-	// Showing/hiding the scrollbar can change the client width.
-	w, _ = clientSize()
-	slots, panels = layout(w)
+	type move struct {
+		id int
+		r  bounds
+	}
+	var moves []move
 	for _, p := range slots {
 		r := p.rect
-		api(u32, "MoveWindow", controls[p.id], scaled(r.x, dpi), scaled(r.y-scrollY, dpi), scaled(r.w, dpi), scaled(r.h, dpi), 1)
+		r = bounds{scaled(r.x, dpi), scaled(r.y-scrollY, dpi), scaled(r.w, dpi), scaled(r.h, dpi)}
+		if prev, ok := placed[p.id]; !ok || prev != r {
+			moves = append(moves, move{p.id, r})
+		}
 	}
+	if len(moves) != 0 {
+		// Apply changed geometry as one batch, preserving z-order and focus.
+		// SWP_NOREDRAW is paired with redraw() below even on fallback.
+		hdwp := api(u32, "BeginDeferWindowPos", len(moves))
+		for _, m := range moves {
+			if hdwp == 0 {
+				break
+			}
+			r := m.r
+			hdwp = api(u32, "DeferWindowPos", hdwp, controls[m.id], 0, r.x, r.y, r.w, r.h, 0x0004|0x0010|0x0008)
+		}
+		ok := hdwp != 0 && api(u32, "EndDeferWindowPos", hdwp) != 0
+		for _, m := range moves {
+			r := m.r
+			if ok || api(u32, "MoveWindow", controls[m.id], r.x, r.y, r.w, r.h, 0) != 0 {
+				placed[m.id] = r
+			} else {
+				delete(placed, m.id)
+			}
+		}
+	}
+	lastLayout.w, lastLayout.h, lastLayout.scroll, lastLayout.dpi = w, h, scrollY, dpi
+	layoutValid = len(placed) == len(slots)
 	redraw()
 }
 func scrollTo(y int) {
@@ -288,6 +357,41 @@ func round(dc uintptr, r rect, fill, border uint32, radius int) {
 	api(gdi, "DeleteObject", b)
 	api(gdi, "DeleteObject", p)
 }
+
+// Draw in memory and present once. If GDI allocation fails, fall back to
+// direct drawing rather than leaving an empty surface. No DC or bitmap leaks.
+func buffered(dc uintptr, r rect, draw func(uintptr)) {
+	w, h := int(r.R-r.L), int(r.B-r.T)
+	if w <= 0 || h <= 0 {
+		return
+	}
+	mem := api(gdi, "CreateCompatibleDC", dc)
+	if mem == 0 {
+		draw(dc)
+		return
+	}
+	defer api(gdi, "DeleteDC", mem)
+	bmp := api(gdi, "CreateCompatibleBitmap", dc, w, h)
+	if bmp == 0 {
+		draw(dc)
+		return
+	}
+	defer api(gdi, "DeleteObject", bmp)
+	old := api(gdi, "SelectObject", mem, bmp)
+	if old == 0 || old == ^uintptr(0) {
+		draw(dc)
+		return
+	}
+	defer api(gdi, "SelectObject", mem, old)
+	if api(gdi, "SetViewportOrgEx", mem, -int(r.L), -int(r.T), 0) == 0 {
+		draw(dc)
+		return
+	}
+	draw(mem)
+	if api(gdi, "BitBlt", dc, int(r.L), int(r.T), w, h, mem, int(r.L), int(r.T), 0x00CC0020) == 0 {
+		draw(dc)
+	}
+}
 func paintBackground(h uintptr) {
 	var ps paintStruct
 	dc := api(u32, "BeginPaint", h, unsafe.Pointer(&ps))
@@ -295,17 +399,23 @@ func paintBackground(h uintptr) {
 		return
 	}
 	defer api(u32, "EndPaint", h, unsafe.Pointer(&ps))
-	var r rect
-	api(u32, "GetClientRect", h, unsafe.Pointer(&r))
-	api(u32, "FillRect", dc, unsafe.Pointer(&r), brushes[0])
-	for _, p := range panels {
-		r = rect{int32(scaled(p.x, dpi)), int32(scaled(p.y-scrollY, dpi)), int32(scaled(p.x+p.w, dpi)), int32(scaled(p.y+p.h-scrollY, dpi))}
-		radius := scaled(8, dpi)
-		if skin.high {
-			radius = 0
+	// Buffer just the invalidated rectangle; the destination DC retains the
+	// system's update-region and child-window clipping.
+	buffered(dc, ps.Rect, func(target uintptr) {
+		r := ps.Rect
+		api(u32, "FillRect", target, unsafe.Pointer(&r), brushes[0])
+		for _, p := range panels {
+			r = rect{int32(scaled(p.x, dpi)), int32(scaled(p.y-scrollY, dpi)), int32(scaled(p.x+p.w, dpi)), int32(scaled(p.y+p.h-scrollY, dpi))}
+			if r.R <= ps.Rect.L || r.L >= ps.Rect.R || r.B <= ps.Rect.T || r.T >= ps.Rect.B {
+				continue
+			}
+			radius := scaled(8, dpi)
+			if skin.high {
+				radius = 0
+			}
+			round(target, r, skin.card, skin.border, radius)
 		}
-		round(dc, r, skin.card, skin.border, radius)
-	}
+	})
 }
 func drawButton(l uintptr) {
 	var d drawItem
@@ -313,12 +423,18 @@ func drawButton(l uintptr) {
 	if d.Kind != 4 {
 		return
 	}
+	buffered(d.DC, d.Rect, func(dc uintptr) {
+		d.DC = dc
+		paintButton(d)
+	})
+}
+func paintButton(d drawItem) {
 	r := d.Rect
 	api(u32, "FillRect", d.DC, unsafe.Pointer(&r), brushes[1])
 	bg, fg, edge := skin.button, skin.fg, skin.border
 	disabled := d.State&4 != 0
 	selected := d.State&1 != 0
-	primary := d.ID == 104 || (d.ID == 101 && current.online && current.key == "")
+	primary := d.ID == 104 || d.ID == idAgentInstall || (d.ID == 101 && current.online && current.key == "")
 	if primary && !disabled {
 		bg, fg, edge = skin.accent, skin.accentText, skin.accent
 	}
@@ -402,7 +518,7 @@ func uiMessage(h uintptr, m uint32, w, l uintptr) (uintptr, bool) {
 				if p.font == 3 {
 					fg = skin.muted
 				}
-				if p.id == idStatus && current.key != "" && !busy {
+				if p.id == idStatus && current.mcp {
 					fg = skin.ok
 				}
 				break

@@ -53,35 +53,49 @@ func layout(width int) ([]placement, []bounds) {
 	add(108, in+login+small+16, 250, small, 36, true, 0)
 	add(109, in+login+2*small+24, 250, small, 36, true, 0)
 	add(idConnect, in, 324, inner, 28, true, 2)
-	add(idHint, in, 355, inner, 24, true, 3)
-	add(idAddress, in, 387, inner-third-8, 36, true, 0)
-	add(105, in+inner-third, 387, third, 36, true, 0)
-	add(104, in, 433, inner, 40, true, 0)
-	add(idFeedback, in, 481, inner, 34, true, 0)
-	add(idMore, in, 520, inner, 26, true, 0)
-	add(106, in, 548, third, 34, true, 0)
-	add(107, in+third+8, 548, third, 34, true, 0)
-	add(111, in+2*(third+8), 548, inner-2*(third+8), 34, true, 0)
-	add(110, in, 590, inner, 34, true, 0)
-	add(idAgents, in, 670, inner, 28, true, 2)
-	add(idAgentHint, in, 704, inner, 36, true, 3)
-	for i := range agentProfiles {
-		y := 748 + i*84
-		add(agentID(i, 0), in, y, inner, 22, true, 0)
-		add(agentID(i, 1), in, y+27, inner-3*(88+8), 42, true, 3)
-		for k := 2; k <= 4; k++ {
-			add(agentID(i, k), in+inner-3*88-16+(k-2)*96, y+29, 88, 36, true, 0)
-		}
-	}
-	add(idFooter, x, 1440, w, 42, false, 3)
-	return p, []bounds{{x, 100, w, 202}, {x, 308, w, 332}, {x, 652, w, 772}}
+	add(idHint, in, 354, inner, 24, true, 3)
+	add(idAddress, in, 384, inner-third-8, 34, true, 0)
+	add(105, in+inner-third, 384, third, 34, true, 0)
+	add(104, in, 426, inner, 36, true, 0)
+	add(106, in, 470, third, 32, true, 0)
+	add(107, in+third+8, 470, third, 32, true, 0)
+	add(111, in+2*(third+8), 470, inner-2*(third+8), 32, true, 0)
+	add(idFeedback, in, 508, inner, 32, true, 3)
+	add(idAPI, in, 572, inner, 26, true, 2)
+	add(idAPIAddress, in, 602, inner, 24, true, 0)
+	add(idModelSelect, in, 634, inner-third-8, 34, true, 0)
+	add(idTestModel, in+inner-third, 634, third, 34, true, 0)
+	add(idModelResult, in, 674, inner, 48, true, 3)
+	add(110, in, 728, inner-third-8, 34, true, 0)
+	add(idOpenCodeAPI, in+inner-third, 728, third, 34, true, 0)
+	add(idAgents, in, 806, inner, 26, true, 2)
+	add(idAgentHint, in, 836, inner, 32, true, 3)
+	add(idAgentSelect, in, 874, inner, 36, true, 0)
+	add(idAgentState, in, 918, inner, 38, true, 3)
+	add(idAgentCopy, in, 964, third, 36, true, 0)
+	add(idAgentInstall, in+third+8, 964, third, 36, true, 0)
+	add(idAgentRestore, in+2*(third+8), 964, inner-2*(third+8), 36, true, 0)
+	add(idFooter, x, 1036, w, 42, false, 3)
+	return p, []bounds{{x, 100, w, 202}, {x, 308, w, 240}, {x, 556, w, 222}, {x, 790, w, 230}}
 }
 
-const fullHeight = 1502
+const fullHeight = 1090
 const idAgents = 212
 const idAgentHint = 213
 
-func agentID(i, k int) int { return 300 + i*5 + k }
+const (
+	idAPI = 214 + iota
+	idAPIAddress
+	idModelSelect
+	idTestModel
+	idModelResult
+	idOpenCodeAPI
+	idAgentSelect
+	idAgentState
+	idAgentCopy
+	idAgentInstall
+	idAgentRestore
+)
 
 func scaled(v, dpi int) int {
 	if v < 0 {

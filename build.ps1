@@ -41,7 +41,7 @@ try {
 } finally { Pop-Location }
 Copy-Item "$PSScriptRoot\README.md", "$PSScriptRoot\UI-ACCEPTANCE.md", "$PSScriptRoot\AGENTS-SETUP.md", "$PSScriptRoot\LICENSE" -Destination $out
 $upstreamVersion = (Get-Content "$out\gateway\package.json" -Raw | ConvertFrom-Json).version
-@("Manager=0.4.0", "UpstreamCommit=$commit", "UpstreamVersion=$upstreamVersion", "Node=$nodeVersion", "NodeZipSHA256=$expected", "Go=$(go version)") | Set-Content "$out\BUILDINFO.txt" -Encoding utf8
+@("Manager=0.5.0", "UpstreamCommit=$commit", "UpstreamVersion=$upstreamVersion", "Node=$nodeVersion", "NodeZipSHA256=$expected", "Go=$(go version)") | Set-Content "$out\BUILDINFO.txt" -Encoding utf8
 # Actual bundled gateway, without credentials or generation calls. Do not release on failure.
 $report = "$out\SMOKE-TEST.txt"
 $p = Start-Process -FilePath "$out\GeminiMCPManager.exe" -ArgumentList @('--smoke-test', ('"' + $report + '"')) -Wait -PassThru

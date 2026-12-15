@@ -1,6 +1,6 @@
-# Agent 接入 · 0.4.0
+# Agent 接入 · 0.5.0
 
-Windows 本机使用。首先打开 Manager，完成 Google 登录与本地 MCP 自检。在首页点击「选择 Agent / 一键接入」。8 个客户端均可生成带真实密钥的专用配置。配置文件存在不等于客户端已安装或已连接；以客户端实际工具列表和调用结果为准。
+Windows 本机使用。首先打开 Manager，完成 Google 登录与本地 MCP 自检。在「Agent 接入管理」中点击当前客户端名称的下拉选择按钮。8 个客户端均可生成带真实密钥的专用配置。配置文件存在不等于客户端已安装或已连接；以客户端实际工具列表和调用结果为准。
 
 | Agent | 接入方式 | 用户级配置 / 操作 |
 |---|---|---|
@@ -19,7 +19,7 @@ Windows 本机使用。首先打开 Manager，完成 Google 登录与本地 MCP 
 2. 程序仅合并自己的 `gemini` 条目，保留其他 JSON 键值。非标准 JSON、重复键、非对象、已有不同同名服务会拒绝写入；不能保证保留原 JSON 的空白、缩进、键顺序。OpenCode V1 的旧结构不自动合并。Codex 已有非空 TOML 不自动编辑（除完全一致的已生成文件）。
 3. 修改前在 `%LOCALAPPDATA%\GeminiMCPManager\agent-backups` 保存原始字节（JSON 内 base64 编码，不是加密）与安装后 SHA256。该目录可能包含其他服务的密钥，请勿分享。写入采用同目录临时文件后替换；写入前再次检查原文件。无法完全排除外部进程同时写入的竞态，因此必须先关闭目标客户端。
 4. 重启 Agent，在其 MCP 设置中确认 `gemini` 已连接并加载工具。Manager 的「检测连接」仅测试自身 Gateway，不模拟客户端。配置有密钥，务必不要提交到 GitHub。
-5. 恢复时先关闭目标 Agent，再点击该行「恢复」并确认同一路径。如果文件从安装后发生任何字节变化，会拒绝自动恢复；此时可手动合并备份。若原文件不存在，恢复会删除本程序创建的文件。不能恢复客户端自身做的其他改动。恢复后重启客户端。
+5. 恢复时先关闭目标 Agent，再选择目标客户端并点击「恢复」并确认同一路径。如果文件从安装后发生任何字节变化，会拒绝自动恢复；此时可手动合并备份。若原文件不存在，恢复会删除本程序创建的文件。不能恢复客户端自身做的其他改动。恢复后重启客户端。
 
 检测只基于已知候选路径、配置内容及恢复记录；不扫描进程、注册表或整块硬盘，不代表安装状态。手动选择的其他文件路径不持久化，需要恢复时再次选择同一路径。用户选择错误文件的风险由路径确认及扩展名、JSON 结构检查降低，但不能完全消除。
 
@@ -51,3 +51,9 @@ Windows 本机使用。首先打开 Manager，完成 Google 登录与本地 MCP 
 - Claude Desktop: https://py.sdk.modelcontextprotocol.io/get-started/real-host/
 
 所有客户端均尚未在本次环境进行实机验证。实际菜单/路径、版本兼容、客户端加载和调用由 Windows 用户验证；不声称完成全部八款客户端自动安装或认证。
+
+## 主模型 API（与 MCP 独立）
+
+在 Manager 的主模型 API 区选择模型并点击测试，确认有效响应后复制主模型配置。填入支持 OpenAI Chat Completions 兼容接口的客户端。Antigravity 桌面不能因此获得账号资格或恢复额度；MCP 不替换其主模型。
+
+OpenCode V2：点击 OpenCode API，手动合并复制出的 `providers.gemini-local`，在 OpenCode `/connect` 选择该 provider，填入 Manager 密钥，然后选中 `gemini-local/<模型ID>`。模板使用官方 V2 `@opencode/ai/providers/openai-compatible` package；不自动修改现有 provider 或默认模型。V1 配置结构不同，不直接导入。文档：https://opencode.ai/docs/providers/ 。其他客户端是否可用自定义主模型地址请以实际版本为准；本版对八款客户端保留的是 MCP 专用配置，而非八款主模型 API 专用配置。

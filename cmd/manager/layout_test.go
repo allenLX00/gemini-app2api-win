@@ -47,3 +47,21 @@ func TestScaleAndScroll(t *testing.T) {
 		t.Fatal("scroll bounds")
 	}
 }
+
+func TestCompactAgentPanel(t *testing.T) {
+	p, c := layout(760)
+	if len(p) > 40 || fullHeight >= 1200 || len(c) != 4 || c[3].h > 260 {
+		t.Fatalf("agent list grew: %d %+v", len(p), c)
+	}
+	for _, id := range []int{idAgentSelect, idAgentState, idAgentCopy, idAgentInstall, idAgentRestore, idModelSelect, idTestModel, idOpenCodeAPI} {
+		n := 0
+		for _, s := range p {
+			if s.id == id {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Fatalf("control %d count %d", id, n)
+		}
+	}
+}

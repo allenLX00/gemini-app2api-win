@@ -1,31 +1,34 @@
-# v0.4.0 复核与验证报告
+# v0.5.0 源码复核与验证报告
 
-构建环境：Linux amd64，Go 1.23.2；目标 Windows x64。基于本次会话提供的 v0.3.0 ZIP 修改，而非重新获取上游源码。
+基线：实际解压上一轮 v0.4.1 源码 ZIP，保留原版 Go bridge、内置 Node.js + 上游打包、账号数据目录及八款 MCP 客户端配置备份逻辑。
 
-## 本次实测通过
+## 本轮审查
 
-| 检查 | 结果 |
+- GUI 原来为每个 Agent 创建独立一行及三组按钮；本版替换为一个原生弹出选择菜单、一组状态和三组操作按钮。总布局高度从 1502 DIP 降至 1090 DIP（另新增 API 区），Agent 面板高度从 772 降至 230 DIP。保持可滚动、主题、DPI、键盘焦点和双缓冲布局。选择时不创建或移动控件。
+- v0.4.1 静默自动检测、状态差异更新和 GDI 双缓冲保持；后台 worker 串行执行，防止旧轮询覆盖手动停止结果。
+- API 与 MCP 能力独立探测。新增认证模型列表请求、手动真实模型请求、90 秒超时与退出取消、HTTP 错误码及有界文本摘要；不自动重试生成。只接受有效文本响应为成功，不将协议就绪标为推理成功。模型测试使用上游当前路由，不承诺选定某个账号。
+- 复制主模型 API 通用参数、OpenCode V2 provider 模板。保留八款 MCP 配置；不会直接修改现有 TOML、JSONC 或 Harness 内部设置。配置文件安全写入仍有外部并发修改的固有竞态，应退出目标客户端。
+- Google 默认浏览器 / Edge InPrivate 打开管理后台，OAuth 不由 Manager 重新实现。账户数读取 overview，详细额度与单账号测试保留上游后台。
+- 依据上游公开 README/API（https://github.com/ShawTim/gemini-app2api）与 OpenCode providers 文档（https://opencode.ai/docs/providers/）复核接口；容器 git ls-remote 因 DNS 失败，未能锁定或直接运行上游当前 commit。CI 默认 main，支持指定 ref，记录实际版本。
+
+## 本轮实际执行（Linux x86_64，Go 1.23.2）
+
+| 项目 | 状态 |
 |---|---|
-| gofmt -l cmd | 无未格式化文件 |
-| go test -count=1 ./... | PASS |
+| gofmt / go test -count=1 ./... | PASS |
 | go vet ./... | PASS |
+| GOOS=windows GOARCH=amd64 go vet ./... | PASS |
 | go test -race -count=1 ./... | PASS |
-| GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./cmd/... | PASS |
-| Windows GUI（-H=windowsgui）与 stdio Bridge 交叉编译 | PASS |
-| Windows 原生 UI 测试 EXE 编译 | PASS；未执行 |
-| GitHub Actions YAML 解析 | PASS |
-| Go 测试覆盖率 | Manager 73.3%，Bridge 71.9%（Linux 执行，不含 Windows 专用 GUI 分支） |
+| 模拟 API 模型列表、重复 ID 过滤、认证头、真实请求体、中文响应、HTTP 502 前置条件错误、空响应、取消 | PASS |
+| 紧凑 Agent 单面板布局与现有多尺寸布局测试 | PASS |
+| 原有八款客户端配置、备份恢复与 bridge 测试 | PASS |
+| Windows x64 GUI 与 bridge 交叉编译 | PASS |
+| Windows 原生窗口回归测试交叉编译 | PASS（仅编译） |
+| Linux 可执行测试覆盖率：manager 75.9%，bridge 71.9% | PASS（不包含 Windows 专用 GUI） |
 
-新增测试：8 种配置生成，HTTP Header / stdio 路径与 Unicode，6 种标准 JSON 合并与原始字节恢复，重复执行，同名冲突，重复 JSON 键，非法 JSON、UTF-8、非对象，其他服务与精确数字保留，Codex 非空 TOML 拒写，Harness 私有文件拒写，OpenCode V1 检测，外部改动拒绝恢复，新文件恢复删除，候选路径与自定义根目录，以及配置状态判断。
+## 尚未验证 / 发布门槛
 
-既有测试：模拟 admin/MCP 握手、密钥、网络重定向及桥接协议、取消、并发、布局几何与 DPI 缩放；Windows 原生控件测试增加八款客户端按钮状态检查。
-
-## 未验证 / 限制
-
-- 无 Windows 实机，本次不能运行 Windows GUI、文件选择器、系统主题、原生控件测试或实际 Windows 文件替换测试；GitHub Windows Runner 会运行所有 Go 测试。
-- 当前环境无外部下载能力，未实际克隆/启动上游 Gateway，未执行 PowerShell 打包、官方 Node 下载、CI 上游 smoke test，也未运行 GitHub Actions。原有 CI 构建与自检门槛保留。
-- 无 Google 账号、无第三方客户端实机：未验证 OAuth、Gemini 真实生成、8 客户端实际连接与加载。MCP 网关自检不代表客户端已连接。
-- 6 款标准 JSON 客户端支持路径确认后的安全合并；Codex 支持新建/空文件，非空 TOML 仅复制配置（除完全一致的已生成文件）；Harness 桌面版仅复制配置与 Settings 引导。OpenCode 按 V2 文档生成，旧 V1 需要手动配置。JSONC 含注释或尾逗号时拒写。
-- 检测的是配置文件而非应用安装状态；非默认路径可手选但不持久化。恢复仅在安装后文件未变时执行。无法保证其他应用并发写入不产生竞态，必须先关闭目标客户端。
-- Windows 11 Fluent 风格 Win32，不是 WinUI 3；UI 人工验收、代码签名、Mica 等仍未完成。详见 UI-ACCEPTANCE.md。
-- 仅本机服务；管理员免密码 loopback 与明文客户端密钥/备份风险沿用 v0.3.0，适用于可信个人 Windows 账号。备份可能包含第三方密钥，不可公开。
+- 没有 Windows 11 实机、Google 凭据、八款 Agent 或完整上游仓库运行环境；不宣称 Windows 视觉、防闪烁、无痕 OAuth 或真实模型端到端已通过。用户此前截图的 HTTP 200 是旧版本上游管理台的实测证据，不是本版验证。
+- GitHub Windows job 在打包之前执行原生窗口测试，并在完整发布包启动上游后检查 admin session、key、MCP 和 `/v1/models`；不发起真实模型请求。必须由 GitHub 实际执行后确认结果。
+- 未实现 Mica、WinUI 3、托盘、逐账号额度的桌面原生显示、八款主模型 API 专用自动安装；OpenCode V2 主模型配置为复制模板。详见 UI-ACCEPTANCE.md。
+- EXE 未签名，仅作为旧版同目录替换试用，不是独立完整包；完整源码含所有 GitHub Actions 构建文件。

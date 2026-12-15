@@ -48,21 +48,74 @@ func defaultAgentPath(a agentProfile) string {
 	return agentPath(a, home, os.Getenv("APPDATA"))
 }
 func backupDir() string { return filepath.Join(filepath.Dir(data), "agent-backups") }
+
+var selectedAgent int
+
 func updateAgentRows() {
-	for i, a := range agentProfiles {
-		p := defaultAgentPath(a)
-		s := agentFileStatus(a, p, current.key, filepath.Join(root, "gemini-mcp-bridge.exe"))
-		if p != "" {
-			if _, e := os.Stat(backupPath(backupDir(), p)); e == nil {
-				s += "\r\n有恢复备份"
-			}
+	a := agentProfiles[selectedAgent]
+	p := defaultAgentPath(a)
+	s := agentFileStatus(a, p, current.key, filepath.Join(root, "gemini-mcp-bridge.exe"))
+	if p != "" {
+		if _, e := os.Stat(backupPath(backupDir(), p)); e == nil {
+			s += " · 有恢复备份"
 		}
-		text(controls[agentID(i, 1)], s)
-		ready := current.online && current.key != "" && !busy && !closing
-		enable(buttons[agentID(i, 2)], ready)
-		enable(buttons[agentID(i, 3)], (!busy && !closing && a.format == "dsh") || ready)
-		enable(buttons[agentID(i, 4)], !busy && !closing && a.format != "dsh")
 	}
+	text(buttons[idAgentSelect], a.name+"  ·  "+a.transport+"  ▾")
+	text(controls[idAgentState], s)
+	action := "一键接入"
+	if a.format == "dsh" {
+		action = "接入说明"
+	}
+	text(buttons[idAgentInstall], action)
+	ready := current.online && current.mcp && current.key != "" && !busy && !closing
+	enable(buttons[idAgentSelect], !closing && !busy)
+	enable(buttons[idAgentCopy], ready)
+	enable(buttons[idAgentInstall], (!busy && !closing && a.format == "dsh") || ready)
+	enable(buttons[idAgentRestore], !busy && !closing && a.format != "dsh")
+}
+
+// A real native popup menu provides keyboard navigation, focus and system scaling.
+// Only one client panel exists; switching selection never relayouts the window.
+func chooseMenu(button uintptr, items []string, selected int) int {
+	if len(items) == 0 {
+		return -1
+	}
+	menu := api(u32, "CreatePopupMenu")
+	if menu == 0 {
+		return -1
+	}
+	defer api(u32, "DestroyMenu", menu)
+	for i, item := range items {
+		flags := 0
+		if i == selected {
+			flags = 8
+		}
+		if api(u32, "AppendMenuW", menu, flags, i+1, item) == 0 {
+			return -1
+		}
+	}
+	var r rect
+	if api(u32, "GetWindowRect", button, unsafe.Pointer(&r)) == 0 {
+		return -1
+	}
+	n := int(api(u32, "TrackPopupMenu", menu, 0x0100|0x0080, int(r.L), int(r.B), 0, window, 0))
+	if n < 1 || n > len(items) {
+		return -1
+	}
+	return n - 1
+}
+func selectAgent(i int) {
+	if i >= 0 && i < len(agentProfiles) {
+		selectedAgent = i
+		updateAgentRows()
+	}
+}
+func selectAgentMenu() {
+	names := make([]string, 0, len(agentProfiles))
+	for _, a := range agentProfiles {
+		names = append(names, a.name+" · "+a.transport)
+	}
+	selectAgent(chooseMenu(buttons[idAgentSelect], names, selectedAgent))
 }
 func chooseAgentPath(a agentProfile, restore bool) string {
 	p := defaultAgentPath(a)
@@ -86,7 +139,7 @@ func chooseAgentPath(a agentProfile, restore bool) string {
 func agentAction(i, k int) {
 	a := agentProfiles[i]
 	exe := filepath.Join(root, "gemini-mcp-bridge.exe")
-	if k == 2 && current.key != "" {
+	if k == 2 && current.mcp && current.key != "" {
 		if clipboard(agentConfig(a, current.key, exe)) {
 			message(a.name + " 专用配置已复制。含认证密钥，请勿分享。")
 		} else {
@@ -103,7 +156,7 @@ func agentAction(i, k int) {
 	if k != 3 && k != 4 {
 		return
 	}
-	if k == 3 && current.key == "" {
+	if k == 3 && (!current.mcp || current.key == "") {
 		return
 	}
 	p := chooseAgentPath(a, k == 4)
