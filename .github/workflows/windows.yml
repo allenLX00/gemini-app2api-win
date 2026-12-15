@@ -1,6 +1,11 @@
 name: Build Windows portable app
 on:
   push:
+    # 分支推送照常跑 CI；打 v* tag 时额外触发 release job 发布 Release
+    branches:
+      - '**'
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
     inputs:
@@ -8,6 +13,15 @@ on:
         description: 'Upstream git commit SHA or ref (main if omitted)'
         required: false
         default: 'main'
+      publish_release:
+        description: '同时发布到 GitHub Releases（需要 tag，或填下面的 release_tag）'
+        type: boolean
+        required: false
+        default: false
+      release_tag:
+        description: 'publish_release=true 时使用的 tag 名，例如 v0.4.0'
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -70,3 +84,56 @@ jobs:
           go-version: '1.23.x'
           cache: false
       - run: go test -race -count=1 ./...
+
+  # 发布 GitHub Release。
+  # 为什么单独一个 job：构建产物在 windows job 里生成，而创建 Release 需要
+  # contents: write 权限；把权限限定在这个 job 上，避免整个 workflow 都拿到写权限。
+  #
+  # 触发条件（满足任一）：
+  #   1. 推送 v* tag（最常用：`git tag v0.4.0 && git push origin v0.4.0`）
+  #   2. 手动 workflow_dispatch 且勾选 publish_release
+  # 必须等 windows job 成功，否则会把失败/半成品发到 Release 上。
+  release:
+    needs: [windows, race]
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+      || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GeminiMCPManager-windows-x64
+          path: release-assets
+      - name: Verify downloaded assets
+        run: |
+          set -euo pipefail
+          ls -la release-assets
+          # 缺失任何一个都不允许发布，避免放出不完整的 Release
+          test -f release-assets/GeminiMCPManager-windows-x64.zip
+          test -f release-assets/GeminiMCPManager-windows-x64.zip.sha256
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # 手动触发时允许指定 tag；tag 推送时直接用该 tag
+          DISPATCH_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${DISPATCH_TAG}"
+          fi
+          if [ -z "${TAG}" ]; then
+            echo "::error::未指定 tag：tag 推送请用 v* 形式，手动触发请填写 release_tag"
+            exit 1
+          fi
+          echo "发布 Release: ${TAG}"
+          # --generate-notes 让 GitHub 自动汇总 commit 说明
+          gh release create "${TAG}" \
+            release-assets/GeminiMCPManager-windows-x64.zip \
+            release-assets/GeminiMCPManager-windows-x64.zip.sha256 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Gemini MCP Manager ${TAG}" \
+            --generate-notes
