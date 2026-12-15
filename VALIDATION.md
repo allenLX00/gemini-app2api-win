@@ -1,35 +1,28 @@
-# v0.6.1 验证记录 · 网络代理与外观
+# v0.6.2 验证报告 · OAuth 网络诊断
 
-基于 v0.6.0 源码，保留内置运行环境、Antigravity 可选扩展、API/MCP、紧凑 Agent 面板及防闪烁机制。新增 network*.go、appearance*.go、settings_test.go，更新原生 GUI、布局及原生测试。
+基于实际解压的 v0.6.1 源码增量修改。保留上游网关、账号数据、外观、Agent 及扩展；不修改 OAuth 请求、Google 资格、凭证存储或 TLS 安全策略。
 
-## 本次实际执行（Linux，Go 1.23.2）
+## 实际验证（Linux, Go 1.23.2, Node 22.16.0）
 
-| 检查 | 结果 |
+| 项目 | 结果 |
 |---|---|
-| gofmt | 通过，无未格式化文件 |
-| go test -count=1 -cover ./... | 通过：Manager 76.2%，Bridge 71.9%（不包含 Windows 专用代码） |
+| gofmt | 通过 |
+| go test -count=1 -cover ./... | 通过；Manager 77.2%，Bridge 71.9%，不含 Windows 专用分支 |
 | go vet ./... | 通过 |
 | GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./... | 通过 |
 | go test -race -count=1 ./... | 通过 |
-| Windows x64 GUI / Bridge 交叉编译 | 通过，PE32+ x86-64，GUI / console 子系统正确 |
-| Windows 原生窗口测试程序交叉编译 | 通过，未运行 |
-| GitHub Actions YAML 解析 | 通过（语法检查，不等价于 CI 运行） |
-| 布局测试 | 通过，600–1800 DIP，主题与代理控件无重叠 |
-| 网络设置保存、读取、默认模式、非法配置拒绝 | 通过 |
-| 代理地址校验、HTTPS 映射解析、继承变量清理、localhost 排除 | 通过 |
-| 本地 HTTP 直连 / 显式代理请求、HTTPS CONNECT 拒绝错误 | 本地模拟测试通过 |
-| 三种主题持久化、系统主题优先规则、无效配置回退 | 通过 |
+| 空 OAuth POST、HTTP 400 错误白名单、拒绝重定向 | 本地模拟通过 |
+| HTTP CONNECT 407、loopback 绕过代理、TLS 证书异常 | 本地模拟通过 |
+| Node diagnostics_channel 观察器 | 2 项测试通过（模拟事件，验证不泄露 query/body/header/unknown code） |
+| Go 最近 OAuth 记录白名单 | 通过 |
+| Windows x64 GUI、Bridge 交叉编译 | 通过，PE32+ x86-64，GUI/console 子系统 |
+| Windows 原生 GUI 测试程序交叉编译 | 通过，未执行 |
+| GitHub Actions YAML 解析 | 通过，未执行 CI |
 
-## 复核说明
+## 边界与待验证
 
-- 上游公开文档说明 HTTP(S) CONNECT 支持 Google OAuth 与原生 HTTP/2： https://github.com/ShawTim/gemini-app2api 。设置仅注入网关子进程，不改变系统代理、TUN、浏览器或 Agent 的外部连接。Manager 对本机 API 的 HTTP transport 禁用代理；stdio 使用 Go 的 loopback 直连规则。直接连接显式清除继承的代理变量；系统模式仅读取已启用的静态 Windows 代理，不执行 PAC/WPAD。手动代理不支持 SOCKS5 或用户名密码。TLS 验证保持开启。
-- 网络探测使用无凭证的 Google OAuth HTTPS GET，不消耗模型生成额度；HTTP 响应代表网络可达，不代表授权、续期或模型正常。保存后重启网关，需再手动进行真实模型测试。Windows 系统代理变更后需重启/重新应用网关设置。
-- 外观遵循微软 Win32 深浅主题指导：https://learn.microsoft.com/windows/apps/desktop/modernize/ui/apply-windows-themes 。默认跟随系统，提供手动浅色/深色；系统高对比度优先。手动切换不重启服务，复用现有差异化刷新及双缓冲绘制。原生系统弹出菜单、滚动条、对话框和浏览器主题仍由系统/浏览器控制。
-- 新增 Windows 原生测试覆盖主题状态、代理输入框启用逻辑；需由 GitHub Windows runner 执行。
-
-## 尚未验证
-
-- 没有 Windows 11 实机 GUI 视觉验证、真实 Google HTTPS CONNECT / HTTP2 流量、真实 OAuth Token 续期、关闭 TUN 后的实际模型调用；模拟测试不证明这些功能端到端可用。
-- 未执行 Windows PowerShell 完整打包、GitHub Actions、上游源码及 Antigravity npm 构建。CI 保留真实随包网关 smoke 与上游扩展测试门槛，默认 main 并记录实际提交。
-- 旧版 Antigravity 扩展安装/恢复、第三方客户端联调仍需实机测试；未修改账号资格检查。非官方扩展存在更新及安全风险。
-- 单独 EXE 是未签名交叉编译测试产物，必须放在原 v0.6.0 完整便携目录，不能独立运行；正式分发以 CI 成功产物为准。
+- 公开上游文档确认 HTTPS_PROXY / HTTP_PROXY / NO_PROXY 支持 OAuth 与 native HTTP/2；本环境 DNS 无法解析 GitHub，完整上游仓库、实际安装版本及精确 OAuth 实现无法独立复核。因此把两个 token URL 当作诊断候选，未推断实际请求一定采用其中一个。
+- 网络探测不发送凭证或生成请求，不等于真实 OAuth/续期或 native RPC 验证。HTTP/2 只表示探测目标协商；本地 /health 不等于 API/MCP 认证。
+- Node 观察器只订阅标准诊断事件；未对真实网关的具体传输实现联调，也不读真实响应正文，所以不能报告实际 Google OAuth 错误正文中的 invalid_grant/invalid_client 等字段。只记录最近一次观察，可能是登录或续期；未知则显示未知。
+- Windows 11 实机、关闭 TUN 后的真实 Google OAuth、Token 续期及 Gemini 模型调用均未执行。GitHub Actions 增加 Node 测试并保留既有 Windows GUI 和真实随包网关 smoke 门槛。上游及扩展的完整 PowerShell/npm 打包未执行。
+- 交叉编译的升级包未签名，需基于已正常安装的 v0.6.1 便携版，覆盖 EXE 和两个网关脚本；单独 EXE 不提供实际 OAuth 观察器。

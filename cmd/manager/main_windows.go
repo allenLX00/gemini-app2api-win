@@ -120,8 +120,8 @@ type msg struct {
 	Private        uint32
 }
 type view struct {
-	status, detail, key, models string
-	online, mcp                 bool
+	status, detail, key, models, oauth string
+	online, mcp                        bool
 }
 type task int
 
@@ -343,7 +343,7 @@ func work() {
 			send(view{status: "服务未运行", detail: "请点击“启动 / 重启”。"})
 			continue
 		}
-		v := view{status: "服务已启动", online: true}
+		v := view{status: "服务已启动", online: true, oauth: c.oauthStatus()}
 		if e := g.session(); e != nil {
 			v.detail = "管理接口检查失败：" + e.Error()
 			send(v)
@@ -423,6 +423,8 @@ func wndproc(h uintptr, m uint32, w, l uintptr) uintptr {
 			networkAction(false)
 		case idNetworkApply:
 			networkAction(true)
+		case idOAuthLog:
+			showOAuthLog()
 		case idAddon:
 			addonMenu()
 		case idAgentSelect:

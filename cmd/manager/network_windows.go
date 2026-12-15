@@ -4,7 +4,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"syscall"
 	"unsafe"
 )
@@ -55,6 +54,7 @@ func updateNetworkPanel() {
 	enable(buttons[idNetworkMode], !busy && !closing && !networkProbeBusy)
 	enable(controls[idNetworkAddress], networkDraft.Mode == "manual" && !busy && !closing && !networkProbeBusy)
 	enable(buttons[idNetworkProbe], !busy && !closing && !networkProbeBusy)
+	enable(buttons[idOAuthLog], !busy && !closing)
 	enable(buttons[idNetworkApply], !busy && !closing && !networkProbeBusy && !addonBusy)
 }
 func selectNetworkMode() {
@@ -104,23 +104,27 @@ func networkAction(apply bool) {
 		return
 	}
 	networkProbeBusy = true
-	networkNotice = "正在测试 Google HTTPS 连通性（不发送账号凭证）…"
+	networkNotice = "正在诊断 Google 与本地网络（不发送账号凭证）…"
 	updateNetworkPanel()
-	go func() {
-		code, err := probeNetwork(proxy, "https://oauth2.googleapis.com/token")
-		if err != nil {
-			networkProbeResults <- "测试失败：请检查代理地址、端口、节点及网络。"
-			return
-		}
-		networkProbeResults <- fmt.Sprintf("Google HTTPS 可达（HTTP %d）；尚未验证真实模型或续期。", code)
-	}()
+	go func() { networkProbeResults <- diagnosticReport(proxy) }()
 }
 func finishNetworkProbe() {
 	select {
 	case s := <-networkProbeResults:
 		networkProbeBusy = false
-		networkNotice = s
+		networkNotice = "网络诊断已完成；实际授权和模型请求需单独验证。"
 		updateNetworkPanel()
+		if !closing {
+			message(s)
+		}
 	default:
 	}
+}
+
+func showOAuthLog() {
+	s := current.oauth
+	if s == "" {
+		s = "本次网关运行尚未观察到 Token 请求结果。请重新登录，然后等待状态刷新。旧版 launcher 或其他传输实现可能不支持此观察。"
+	}
+	message(s + "\r\n仅保留最近一次观察，不读取请求/响应正文，不保存凭证；HTTP 状态不等于 OAuth 错误码。")
 }

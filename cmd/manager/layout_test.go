@@ -30,7 +30,7 @@ func TestLayout(t *testing.T) {
 				}
 			}
 		}
-		for _, id := range []int{101, 103, 104, 105, 106, 107, 108, 109, 110, 111, idAddress, idStatus, idDetail, idFeedback, idTheme, idNetworkMode, idNetworkAddress, idNetworkProbe, idNetworkApply} {
+		for _, id := range []int{101, 103, 104, 105, 106, 107, 108, 109, 110, 111, idAddress, idStatus, idDetail, idFeedback, idTheme, idNetworkMode, idNetworkAddress, idNetworkProbe, idNetworkApply, idOAuthLog} {
 			if !seen[id] {
 				t.Fatal("missing", id)
 			}

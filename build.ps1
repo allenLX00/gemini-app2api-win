@@ -30,7 +30,7 @@ $upstreamZip = Join-Path $dist 'upstream.zip'
 git -C $UpstreamDir archive --format=zip --output=$upstreamZip $commit
 if ($LASTEXITCODE -ne 0) { throw 'Upstream archive failed' }
 Expand-Archive -LiteralPath $upstreamZip -DestinationPath "$out\gateway"
-Copy-Item "$PSScriptRoot\runtime\launcher.mjs" "$out\gateway\launcher.mjs"
+Copy-Item "$PSScriptRoot\runtime\launcher.mjs", "$PSScriptRoot\runtime\oauth-observer.mjs" -Destination "$out\gateway"
 if (Test-Path "$out\gateway\.env") { throw 'Refuse to bundle an upstream .env' }
 Push-Location $PSScriptRoot
 try {
@@ -67,7 +67,7 @@ try {
 } finally { Pop-Location }
 $addonVersion = (Get-Content "$out\addon\package.json" -Raw | ConvertFrom-Json).version
 $upstreamVersion = (Get-Content "$out\gateway\package.json" -Raw | ConvertFrom-Json).version
-@("Manager=0.6.1", "AddonCommit=$addonCommit", "AddonVersion=$addonVersion", "UpstreamCommit=$commit", "UpstreamVersion=$upstreamVersion", "Node=$nodeVersion", "NodeZipSHA256=$expected", "Go=$(go version)") | Set-Content "$out\BUILDINFO.txt" -Encoding utf8
+@("Manager=0.6.2", "AddonCommit=$addonCommit", "AddonVersion=$addonVersion", "UpstreamCommit=$commit", "UpstreamVersion=$upstreamVersion", "Node=$nodeVersion", "NodeZipSHA256=$expected", "Go=$(go version)") | Set-Content "$out\BUILDINFO.txt" -Encoding utf8
 # Actual bundled gateway, without credentials or generation calls. Do not release on failure.
 $report = "$out\SMOKE-TEST.txt"
 $p = Start-Process -FilePath "$out\GeminiMCPManager.exe" -ArgumentList @('--smoke-test', ('"' + $report + '"')) -Wait -PassThru
@@ -83,7 +83,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Portable ZIP failed' }
 # Verify expected files are present in the actual archive.
 $entries = @(tar.exe -tf $zip)
 if ($LASTEXITCODE -ne 0) { throw 'ZIP listing failed' }
-foreach ($entry in @('GeminiMCPManager/GeminiMCPManager.exe','GeminiMCPManager/runtime/node.exe','GeminiMCPManager/addon/scripts/deploy.mjs','GeminiMCPManager/addon/node_modules/@electron/asar/package.json')) {
+foreach ($entry in @('GeminiMCPManager/GeminiMCPManager.exe','GeminiMCPManager/runtime/node.exe','GeminiMCPManager/gateway/oauth-observer.mjs','GeminiMCPManager/addon/scripts/deploy.mjs','GeminiMCPManager/addon/node_modules/@electron/asar/package.json')) {
   if ($entries -notcontains $entry) { throw "Missing ZIP entry: $entry" }
 }
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()

@@ -180,7 +180,8 @@ func initUI() bool {
 	}
 	labels[idNetworkNotice] = networkNotice
 	actions[idNetworkMode] = "直接连接 ▾"
-	actions[idNetworkProbe] = "测试网络"
+	actions[idNetworkProbe] = "网络诊断"
+	actions[idOAuthLog] = "OAuth 记录"
 	actions[idNetworkApply] = "保存并应用"
 	actions[idTheme] = themeButtonText()
 	actions[idAddon] = "Antigravity 主模型扩展 ▾"

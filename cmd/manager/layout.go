@@ -57,7 +57,8 @@ func layout(width int) ([]placement, []bounds) {
 	add(idNetworkMode, in, 358, third+12, 34, true, 0)
 	add(idNetworkAddress, in+third+20, 358, inner-third-20, 34, true, 0)
 	add(idNetworkProbe, in, 400, third, 34, true, 0)
-	add(idNetworkApply, in+third+8, 400, inner-third-8, 34, true, 0)
+	add(idNetworkApply, in+third+8, 400, third, 34, true, 0)
+	add(idOAuthLog, in+2*(third+8), 400, inner-2*(third+8), 34, true, 0)
 	add(idNetworkNotice, in, 440, inner, 38, true, 3)
 	add(idConnect, in, 506, inner, 28, true, 2)
 	add(idHint, in, 536, inner, 24, true, 3)
@@ -111,6 +112,7 @@ const (
 	idNetworkApply
 	idNetworkNotice
 	idTheme
+	idOAuthLog
 )
 
 func scaled(v, dpi int) int {

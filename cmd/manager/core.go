@@ -21,7 +21,7 @@ import (
 
 const origin = "http://127.0.0.1:18989"
 const keyLabel = "Gemini MCP Manager"
-const version = "0.6.1"
+const version = "0.6.2"
 
 type gateway struct {
 	base   string
@@ -227,12 +227,25 @@ type child struct {
 	mu    sync.Mutex
 	once  sync.Once
 	last  string
+	oauth string
 }
 
-func (c *child) status() string { c.mu.Lock(); defer c.mu.Unlock(); return c.last }
+func (c *child) status() string      { c.mu.Lock(); defer c.mu.Unlock(); return c.last }
+func (c *child) oauthStatus() string { c.mu.Lock(); defer c.mu.Unlock(); return c.oauth }
 func (c *child) record(line string) {
-	var v struct{ Event, Code string }
+	var v struct {
+		Event, Code, Endpoint string
+		Status                int
+	}
 	if json.Unmarshal([]byte(line), &v) != nil || !validEvent(v.Event) {
+		return
+	}
+	if v.Event == "manager.oauth.transport" {
+		if observation := safeOAuthObservation(v.Endpoint, v.Status, v.Code); observation != "" {
+			c.mu.Lock()
+			c.oauth = time.Now().Format("15:04:05") + " / " + observation
+			c.mu.Unlock()
+		}
 		return
 	}
 	c.mu.Lock()

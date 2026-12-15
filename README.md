@@ -1,4 +1,4 @@
-# Gemini MCP Manager 0.6.1 · Fluent · Windows 便携版
+# Gemini MCP Manager 0.6.2 · Fluent · Windows 便携版
 
 基于 [ShawTim/gemini-app2api](https://github.com/ShawTim/gemini-app2api) 的非官方本地桌面管理器。适用个人、可信的 Windows 10/11 x64 电脑。使用自己的合格 Google 账号，遵守服务条款。不会附带账号、用户 token 或订阅额度。
 
@@ -11,13 +11,21 @@
 
 程序最小化后继续运行；退出或停止服务时，所有 Agent 将暂时无法调用。本地账号与 API 密钥由上游保存到 `%LOCALAPPDATA%\GeminiMCPManager\gateway-state`，更新软件或更换解压目录不会自动删除数据。请不要复制或公开此目录；其中可能包含 OAuth 凭证。若手动移动软件，stdio 的 EXE 路径变化，需要重新复制配置。
 
+## v0.6.2 OAuth 网络诊断（针对 Token exchange was rejected）
+
+1. 完全退出旧版。使用完整 CI 发布包，或备份并覆盖同一 v0.6.1 便携目录中的 `GeminiMCPManager.exe`、`gateway/launcher.mjs`、`gateway/oauth-observer.mjs`。不要覆盖账号数据目录。升级包不是完整运行环境。
+2. 启动后设置 HTTP/mixed 代理，点击「网络诊断」。弹窗分别显示登录站点、`www.googleapis.com/oauth2/v4/token`、`oauth2.googleapis.com/token` 和本地 `/health` 的响应状态、协议、耗时及已知错误码。两个 Token 地址都是兼容性诊断候选；没有发送任何 OAuth 参数、凭证或生成请求。空 POST 的 HTTP 400/401 不代表真实账号错误；CONNECT 407 表示代理拒绝连接；TLS 错误不要关闭证书验证。
+3. 点击「保存并应用」，等待网关重启。浏览器 Google 登录仍需要其自己的网络连接。关闭旧失败页面，重新发起登录，不要重复使用旧授权码或分享地址栏截图。
+4. 若再次失败，回到 Manager，等待自动状态刷新或点击「检测连接」，点击「OAuth 记录」。新版 launcher 通过 Node diagnostics_channel 观察已识别 HTTPS Token 请求的 HTTP 状态或白名单网络错误码；内存中仅保留最近一次观察及时间。不会读取请求/响应正文、授权码、Token、Header 内容（只匹配 Host）或账号资料，不写诊断文件。此记录不保证是本次登录（也可能是续期）；不会从 HTTP 400 猜测 `invalid_grant` 或 `invalid_client`。如果没有观察记录，可能是上游使用其他传输方式或未更新 launcher。
+5. 模型真实测试与 OAuth 独立；网络诊断通过不表示模型可用。本版没有更改上游 OAuth 客户端、资格检查、请求重试、条款、Token 保存、超时或安全策略。请使用合格账号；真实拒绝需按上游和 Google 的错误处理。
+
 ## v0.6.1 网络与外观设置
 
-- 保持 Clash 等代理客户端运行并启用本地 HTTP 或 mixed 监听端口，不需要启用 TUN 或 Windows 全局代理。Manager 选择「网络与代理设置 → 手动 HTTP(S) 代理」，填写 `http://127.0.0.1:7890`（仅示例，使用实际端口），先「测试网络」，再「保存并应用」。保存会重启网关，可能中断正在执行的 Agent 请求；随后点击「测试模型」确认真实生成。
-- 「直接连接」清除网关子进程继承的代理变量；「Windows 手动代理」只读取系统已启用的静态代理（不支持 PAC/WPAD，不会修改系统配置）；「手动 HTTP(S) 代理」使用指定 CONNECT 端口。不支持纯 SOCKS5 或带账号密码的代理。配置保存在 `%LOCALAPPDATA%\GeminiMCPManager\network-settings.json`。无有效代理时不会静默回退直连。网络测试只探测 Google OAuth HTTPS 可达性，不验证账号权限、Token 续期或实际 HTTP/2 生成。
+- 保持 Clash 等代理客户端运行并启用本地 HTTP 或 mixed 监听端口，不需要启用 TUN 或 Windows 全局代理。Manager 选择「网络与代理设置 → 手动 HTTP(S) 代理」，填写 `http://127.0.0.1:7890`（仅示例，使用实际端口），先「网络诊断」，再「保存并应用」。保存会重启网关，可能中断正在执行的 Agent 请求；随后点击「测试模型」确认真实生成。
+- 「直接连接」清除网关子进程继承的代理变量；「Windows 手动代理」只读取系统已启用的静态代理（不支持 PAC/WPAD，不会修改系统配置）；「手动 HTTP(S) 代理」使用指定 CONNECT 端口。不支持纯 SOCKS5 或带账号密码的代理。配置保存在 `%LOCALAPPDATA%\GeminiMCPManager\network-settings.json`。无有效代理时不会静默回退直连。网络诊断分别探测 Google 登录站点、两个 Token 候选端点及本地 /health；不验证账号权限、真实 Token 续期、原生 RPC 或 MCP 认证。
 - 网关按上游 `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` 约定访问 Google OAuth 和 native RPC；Manager 本地访问 API/MCP 不使用代理，Go stdio 的 loopback 连接也直连。其他 Agent 自身的云模型请求与浏览器 Google 登录仍遵循它们各自的网络设置；本设置不替代浏览器代理，也不配置 Antigravity 自身的外网请求。遵守当地法规及服务条款。
 - 窗口顶部「外观」可选跟随系统（默认）、浅色、深色。立即切换配色并保存至 `%LOCALAPPDATA%\GeminiMCPManager\appearance.json`，不重启网关。系统高对比度模式优先；系统菜单、滚动条、对话框和浏览器页面可能仍使用系统自身主题。DWM 标题栏与应用自绘控件使用所选配色。非 WinUI 3，不宣称完全覆盖所有系统控件的深色样式。
-- 已有完整 v0.6.0 目录可先备份并只替换 GUI EXE；账号、API Key、网关目录和扩展不变。正式包优先使用 CI 构建结果。
+- 已有完整 v0.6.1 目录可先备份并覆盖升级包中的三个文件；仅替换 GUI EXE 无法启用新的 OAuth 观察器。账号、API Key、网关数据目录和扩展不变。正式包优先使用 CI 构建结果。
 
 ## v0.6.0 可选 Antigravity 主模型扩展（实验性）
 

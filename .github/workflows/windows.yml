@@ -66,6 +66,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test -count=1 -v ./cmd/...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # v0.6.2 新增：OAuth 传输观察器（runtime/oauth-observer.mjs）单测
+      - name: Test OAuth transport observer
+        run: node --test runtime/oauth-observer.test.mjs
       - name: Build and smoke-test portable application
         shell: pwsh
         run: ./build.ps1
