@@ -1,0 +1,4 @@
+/dist/
+/upstream/
+*.exe
+.env

@@ -1,0 +1,72 @@
+name: Build Windows portable app
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: 'Upstream git commit SHA or ref (main if omitted)'
+        required: false
+        default: 'main'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ShawTim/gemini-app2api
+          ref: ${{ inputs.upstream_ref || 'main' }}
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Format, vet, and test on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = gofmt -l cmd
+          if ($files) { throw "Unformatted files: $files" }
+          go vet ./cmd/...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test -count=1 -v ./cmd/...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and smoke-test portable application
+        shell: pwsh
+        run: ./build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GeminiMCPManager-windows-x64
+          path: |
+            dist/GeminiMCPManager-windows-x64.zip
+            dist/GeminiMCPManager-windows-x64.zip.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-diagnostics
+          path: |
+            dist/GeminiMCPManager/BUILDINFO.txt
+            dist/GeminiMCPManager/SMOKE-TEST.txt
+          if-no-files-found: ignore
+  race:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - run: go test -race -count=1 ./...
