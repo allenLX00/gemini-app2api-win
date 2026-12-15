@@ -1,4 +1,4 @@
-# Antigravity 自定义模型（v0.6.0，实验性可选扩展）
+# Antigravity 自定义模型（v0.6.1，实验性可选扩展）
 
 使用 [vahapogut/antigravity-add-model](https://github.com/vahapogut/antigravity-add-model) 的独立 App 安装器及 IDE 适配器。非 Google 官方功能，会改变本机 Antigravity 的运行/路由方式，可能影响更新、签名、账号使用和安全。仅在你有权使用客户端和模型服务、同意相关条款的情况下启用；不改变资格检查、登录限制或供应商额度。默认不会安装扩展，不自动改动 Antigravity，不开启第二套 Google 账号池或可选 gateway，不启用语言服务器二进制补丁。
 

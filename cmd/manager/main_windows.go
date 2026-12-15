@@ -201,6 +201,7 @@ func paint(v view) {
 	updateModelPanel()
 	updateAgentRows()
 	enable(buttons[idAddon], !busy && !closing && !addonBusy)
+	updateNetworkPanel()
 }
 func updateModelPanel() {
 	title := "选择模型 ▾"
@@ -246,6 +247,7 @@ func dispatch(t task) {
 // Automatic checks do not change the UI or disable its controls while in flight.
 func timerTick(h uintptr) {
 	finishAddon()
+	finishNetworkProbe()
 	select {
 	case v := <-results:
 		if closing {
@@ -400,14 +402,27 @@ func wndproc(h uintptr, m uint32, w, l uintptr) uintptr {
 	}
 	switch m {
 	case 0x111:
-		if closing || busy {
+		if closing {
 			return 0
 		}
 		if w>>16 != 0 || l == 0 || api(u32, "IsWindowEnabled", l) == 0 {
 			return 0
 		}
 		id := int(w & 0xffff)
+		if id == idTheme {
+			appearanceMenu()
+			return 0
+		}
+		if busy {
+			return 0
+		}
 		switch id {
+		case idNetworkMode:
+			selectNetworkMode()
+		case idNetworkProbe:
+			networkAction(false)
+		case idNetworkApply:
+			networkAction(true)
 		case idAddon:
 			addonMenu()
 		case idAgentSelect:
@@ -609,6 +624,13 @@ func main() {
 		return
 	}
 	defer api(k32, "CloseHandle", mutex)
+	appearance, _ = loadAppearance(data)
+	if s, err := loadNetwork(data); err == nil {
+		networkDraft = s
+		networkNotice = "已保存网络模式；本机 API/MCP 始终直连。"
+	} else {
+		networkNotice = "网络配置无效，请重新选择并保存。"
+	}
 	if e := createMainWindow(); e != nil {
 		message(e.Error())
 		return

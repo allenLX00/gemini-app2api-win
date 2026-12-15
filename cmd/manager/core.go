@@ -21,7 +21,7 @@ import (
 
 const origin = "http://127.0.0.1:18989"
 const keyLabel = "Gemini MCP Manager"
-const version = "0.6.0"
+const version = "0.6.1"
 
 type gateway struct {
 	base   string
@@ -269,10 +269,10 @@ func (c *child) alive() bool {
 		return true
 	}
 }
-func envFor(data string, parent []string) []string {
+func envFor(data string, parent []string, proxy string) []string {
 	// Drop inherited gateway overrides and Node injection flags; preserve ordinary proxy/system environment.
 	var env []string
-	for _, v := range parent {
+	for _, v := range proxyEnv(parent, proxy) {
 		k, _, _ := strings.Cut(v, "=")
 		k = strings.ToUpper(k)
 		if strings.HasPrefix(k, "GATEWAY_") || k == "PORT" || k == "NODE_OPTIONS" || k == "NODE_PATH" || k == "NODE_TLS_REJECT_UNAUTHORIZED" {
@@ -303,7 +303,15 @@ func startChild(root, data string) (*child, error) {
 	}
 	cmd := exec.Command(node, launcher)
 	cmd.Dir = dir
-	cmd.Env = envFor(data, os.Environ())
+	settings, e := loadNetwork(data)
+	if e != nil {
+		return nil, e
+	}
+	proxy, e := settings.resolve(systemProxy)
+	if e != nil {
+		return nil, e
+	}
+	cmd.Env = envFor(data, os.Environ(), proxy)
 	hideWindow(cmd)
 	stdin, e := cmd.StdinPipe()
 	if e != nil {

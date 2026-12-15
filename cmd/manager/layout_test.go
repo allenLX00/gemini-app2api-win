@@ -30,7 +30,7 @@ func TestLayout(t *testing.T) {
 				}
 			}
 		}
-		for _, id := range []int{101, 103, 104, 105, 106, 107, 108, 109, 110, 111, idAddress, idStatus, idDetail, idFeedback} {
+		for _, id := range []int{101, 103, 104, 105, 106, 107, 108, 109, 110, 111, idAddress, idStatus, idDetail, idFeedback, idTheme, idNetworkMode, idNetworkAddress, idNetworkProbe, idNetworkApply} {
 			if !seen[id] {
 				t.Fatal("missing", id)
 			}
@@ -50,7 +50,7 @@ func TestScaleAndScroll(t *testing.T) {
 
 func TestCompactAgentPanel(t *testing.T) {
 	p, c := layout(760)
-	if len(p) > 40 || fullHeight >= 1200 || len(c) != 4 || c[3].h > 280 {
+	if len(p) > 46 || fullHeight >= 1400 || len(c) != 5 || c[4].h > 280 {
 		t.Fatalf("agent list grew: %d %+v", len(p), c)
 	}
 	for _, id := range []int{idAgentSelect, idAgentState, idAgentCopy, idAgentInstall, idAgentRestore, idAddon, idModelSelect, idTestModel, idOpenCodeAPI} {

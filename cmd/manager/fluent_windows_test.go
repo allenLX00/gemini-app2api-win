@@ -23,7 +23,7 @@ func TestNativeFluentWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { api(u32, "DestroyWindow", window); releaseUI() }()
-	if len(controls) != len(slots) || len(controls) > 40 {
+	if len(controls) != len(slots) || len(controls) > 46 {
 		t.Fatalf("compact controls %d", len(controls))
 	}
 	for _, f := range fonts {
@@ -38,6 +38,33 @@ func TestNativeFluentWindow(t *testing.T) {
 	}
 	busy = false
 	closing = false
+	// Native theme switching preserves geometry and respects accessibility mode.
+	for _, mode := range themeModes {
+		if err := setAppearance(appearanceSettings{mode}); err != nil {
+			t.Fatal(err)
+		}
+		if !skin.high && skin.dark != appearance.dark(darkMode()) {
+			t.Fatal("wrong theme", mode)
+		}
+		if scrollY != 0 || renderedText[buttons[idTheme]] != themeButtonText() {
+			t.Fatal("theme changed geometry or label")
+		}
+	}
+	if err := setAppearance(defaultAppearance()); err != nil {
+		t.Fatal(err)
+	}
+	networkDraft = defaultNetwork()
+	updateNetworkPanel()
+	if api(u32, "IsWindowEnabled", controls[idNetworkAddress]) != 0 {
+		t.Fatal("direct mode enabled proxy field")
+	}
+	networkDraft.Mode = "manual"
+	updateNetworkPanel()
+	if api(u32, "IsWindowEnabled", controls[idNetworkAddress]) == 0 {
+		t.Fatal("manual mode disabled proxy field")
+	}
+	networkDraft = defaultNetwork()
+	updateNetworkPanel()
 	paint(view{status: "等待 Google 账号就绪", online: true})
 	if api(u32, "IsWindowEnabled", buttons[104]) != 0 || api(u32, "IsWindowEnabled", loginBtn) == 0 {
 		t.Fatal("pre-login button state")

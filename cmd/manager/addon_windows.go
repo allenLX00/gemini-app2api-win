@@ -128,7 +128,7 @@ func addonMenu() {
 		return
 	}
 	if !addonReady(root) {
-		message("请安装 GitHub 构建的 v0.6.0 完整便携包，旧版单 EXE 不包含扩展。\r\n仍可复制模型 JSON 给已安装扩展的客户端。")
+		message("请安装 GitHub 构建的 v0.6.1 完整便携包，旧版单 EXE 不包含扩展。\r\n仍可复制模型 JSON 给已安装扩展的客户端。")
 		return
 	}
 	a := addonAction{kind: "desktop"}

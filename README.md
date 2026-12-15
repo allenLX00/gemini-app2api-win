@@ -1,4 +1,4 @@
-# Gemini MCP Manager 0.6.0 · Fluent · Windows 便携版
+# Gemini MCP Manager 0.6.1 · Fluent · Windows 便携版
 
 基于 [ShawTim/gemini-app2api](https://github.com/ShawTim/gemini-app2api) 的非官方本地桌面管理器。适用个人、可信的 Windows 10/11 x64 电脑。使用自己的合格 Google 账号，遵守服务条款。不会附带账号、用户 token 或订阅额度。
 
@@ -11,11 +11,19 @@
 
 程序最小化后继续运行；退出或停止服务时，所有 Agent 将暂时无法调用。本地账号与 API 密钥由上游保存到 `%LOCALAPPDATA%\GeminiMCPManager\gateway-state`，更新软件或更换解压目录不会自动删除数据。请不要复制或公开此目录；其中可能包含 OAuth 凭证。若手动移动软件，stdio 的 EXE 路径变化，需要重新复制配置。
 
+## v0.6.1 网络与外观设置
+
+- 保持 Clash 等代理客户端运行并启用本地 HTTP 或 mixed 监听端口，不需要启用 TUN 或 Windows 全局代理。Manager 选择「网络与代理设置 → 手动 HTTP(S) 代理」，填写 `http://127.0.0.1:7890`（仅示例，使用实际端口），先「测试网络」，再「保存并应用」。保存会重启网关，可能中断正在执行的 Agent 请求；随后点击「测试模型」确认真实生成。
+- 「直接连接」清除网关子进程继承的代理变量；「Windows 手动代理」只读取系统已启用的静态代理（不支持 PAC/WPAD，不会修改系统配置）；「手动 HTTP(S) 代理」使用指定 CONNECT 端口。不支持纯 SOCKS5 或带账号密码的代理。配置保存在 `%LOCALAPPDATA%\GeminiMCPManager\network-settings.json`。无有效代理时不会静默回退直连。网络测试只探测 Google OAuth HTTPS 可达性，不验证账号权限、Token 续期或实际 HTTP/2 生成。
+- 网关按上游 `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` 约定访问 Google OAuth 和 native RPC；Manager 本地访问 API/MCP 不使用代理，Go stdio 的 loopback 连接也直连。其他 Agent 自身的云模型请求与浏览器 Google 登录仍遵循它们各自的网络设置；本设置不替代浏览器代理，也不配置 Antigravity 自身的外网请求。遵守当地法规及服务条款。
+- 窗口顶部「外观」可选跟随系统（默认）、浅色、深色。立即切换配色并保存至 `%LOCALAPPDATA%\GeminiMCPManager\appearance.json`，不重启网关。系统高对比度模式优先；系统菜单、滚动条、对话框和浏览器页面可能仍使用系统自身主题。DWM 标题栏与应用自绘控件使用所选配色。非 WinUI 3，不宣称完全覆盖所有系统控件的深色样式。
+- 已有完整 v0.6.0 目录可先备份并只替换 GUI EXE；账号、API Key、网关目录和扩展不变。正式包优先使用 CI 构建结果。
+
 ## v0.6.0 可选 Antigravity 主模型扩展（实验性）
 
 Agent 下拉面板仍只显示当前客户端。新增一个「Antigravity 主模型扩展」菜单，区分独立 App 与 IDE；支持复制当前模型的 Import JSON、路径确认、只读兼容性检查、显式安装与恢复、IDE 代理管理。未启用时不修改客户端。非官方扩展涉及本地程序修改与代理转发，存在账号、更新与安全风险，不解除资格检查或额度限制。详见 [ANTIGRAVITY-SETUP.md](ANTIGRAVITY-SETUP.md)。
 
-**升级到 v0.6.0 的扩展功能必须下载完整便携包**，因为增加了 `addon/`。仅替换 EXE 可以使用旧功能/复制 JSON，不能安装或恢复扩展。Google 账号及网关密钥保持原数据目录。IDE 代理独立运行，可在菜单中手动停止。
+**首次使用 v0.6.0 及后续版本的扩展功能必须下载完整便携包**，因为增加了 `addon/`。仅替换 EXE 可以使用旧功能/复制 JSON，不能安装或恢复扩展。Google 账号及网关密钥保持原数据目录。IDE 代理独立运行，可在菜单中手动停止。
 
 ## v0.5.0 紧凑 Agent 面板、API 与 MCP 双模式
 

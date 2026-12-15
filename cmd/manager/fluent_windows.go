@@ -18,6 +18,7 @@ var dpi = 96
 var scrollY, viewportHeight int
 var uiReady bool
 var skin palette
+var appliedTheme string
 var slots []placement
 var panels []bounds
 var layoutActive, layoutValid bool
@@ -68,7 +69,7 @@ func getPalette() palette {
 	if high {
 		return palette{bg: sysColor(5), card: sysColor(5), fg: sysColor(8), muted: sysColor(8), border: sysColor(8), button: sysColor(5), pressed: sysColor(5), disabled: sysColor(17), accent: sysColor(13), accentText: sysColor(14), ok: sysColor(8), high: true}
 	}
-	if darkMode() {
+	if appearance.dark(darkMode()) {
 		return palette{bg: rgb(32, 32, 32), card: rgb(43, 43, 43), fg: rgb(250, 250, 250), muted: rgb(195, 195, 195), border: rgb(85, 85, 85), button: rgb(55, 55, 55), pressed: rgb(74, 74, 74), disabled: rgb(145, 145, 145), accent: rgb(96, 205, 255), accentText: rgb(0, 0, 0), ok: rgb(108, 203, 135), dark: true}
 	}
 	return palette{bg: rgb(243, 243, 243), card: rgb(255, 255, 255), fg: rgb(26, 26, 26), muted: rgb(80, 80, 80), border: rgb(219, 219, 219), button: rgb(251, 251, 251), pressed: rgb(229, 229, 229), disabled: rgb(115, 115, 115), accent: rgb(0, 95, 184), accentText: rgb(255, 255, 255), ok: rgb(15, 110, 57)}
@@ -78,15 +79,23 @@ func setDwm(attr int, v uint32) {
 }
 func updateTheme() {
 	next := getPalette()
-	if next == skin && brushes[0] != 0 && brushes[1] != 0 {
+	if next == skin && appliedTheme == appearance.Theme && brushes[0] != 0 && brushes[1] != 0 {
 		return
 	}
 	skin = next
+	appliedTheme = appearance.Theme
 	dark := uint32(0)
 	if skin.dark {
 		dark = 1
 	}
 	setDwm(20, dark)
+	// Explicit caption colors make manual overrides independent of system mode.
+	caption, captionText := uint32(0xffffffff), uint32(0xffffffff)
+	if !skin.high && appearance.Theme != "system" {
+		caption, captionText = skin.bg, skin.fg
+	}
+	setDwm(35, caption)
+	setDwm(36, captionText)
 	corner := uint32(2)
 	if skin.high {
 		corner = 0
@@ -164,6 +173,16 @@ func initUI() bool {
 	actions[idAgentCopy] = "复制配置"
 	actions[idAgentInstall] = "一键接入"
 	actions[idAgentRestore] = "恢复"
+	labels[idNetworkTitle] = "网络与代理设置"
+	labels[idNetworkAddress] = networkDraft.Address
+	if labels[idNetworkAddress] == "" {
+		labels[idNetworkAddress] = "http://127.0.0.1:7890"
+	}
+	labels[idNetworkNotice] = networkNotice
+	actions[idNetworkMode] = "直接连接 ▾"
+	actions[idNetworkProbe] = "测试网络"
+	actions[idNetworkApply] = "保存并应用"
+	actions[idTheme] = themeButtonText()
 	actions[idAddon] = "Antigravity 主模型扩展 ▾"
 	slots, panels = layout(760)
 	for _, p := range slots {
@@ -175,6 +194,10 @@ func initUI() bool {
 			class = "BUTTON"
 			s = v
 			style = 0x10000 | 0x0B
+		} else if p.id == idNetworkAddress {
+			class = "EDIT"
+			style = 0x10000 | 0x80
+			ex = 0x200
 		} else if p.id == idAddress {
 			class = "EDIT"
 			style = 0x10000 | 0x800 | 0x80
@@ -186,6 +209,9 @@ func initUI() bool {
 		}
 		controls[p.id] = h
 		renderedText[h] = s
+		if p.id == idNetworkAddress {
+			api(u32, "SendMessageW", h, 0xC5, 512, 0)
+		}
 		if class == "BUTTON" {
 			buttons[p.id] = h
 		}
@@ -435,7 +461,7 @@ func paintButton(d drawItem) {
 	bg, fg, edge := skin.button, skin.fg, skin.border
 	disabled := d.State&4 != 0
 	selected := d.State&1 != 0
-	primary := d.ID == 104 || d.ID == idAgentInstall || (d.ID == 101 && current.online && current.key == "")
+	primary := d.ID == idNetworkApply || d.ID == 104 || d.ID == idAgentInstall || (d.ID == 101 && current.online && current.key == "")
 	if primary && !disabled {
 		bg, fg, edge = skin.accent, skin.accentText, skin.accent
 	}

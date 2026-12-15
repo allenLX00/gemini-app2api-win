@@ -95,7 +95,7 @@ func TestConfigs(t *testing.T) {
 	}
 }
 func TestEnvironment(t *testing.T) {
-	e := strings.Join(envFor(`C:\state`, []string{"gateway_host=0.0.0.0", "NODE_OPTIONS=--require evil", "Port=9", "HTTPS_PROXY=http://proxy", "PATH=x"}), "\n")
+	e := strings.Join(envFor(`C:\state`, []string{"gateway_host=0.0.0.0", "NODE_OPTIONS=--require evil", "Port=9", "HTTPS_PROXY=http://proxy", "PATH=x"}, "http://proxy:7890"), "\n")
 	for _, bad := range []string{"0.0.0.0", "--require", "Port=9"} {
 		if strings.Contains(e, bad) {
 			t.Fatal(e)
