@@ -96,7 +96,7 @@ func runAddon(root string, a addonAction) (string, error) {
 		return "", e
 	}
 	if !addonReady(root) {
-		return "", errors.New("扩展组件缺失，请使用 v0.6.2 完整便携包")
+		return "", errors.New("扩展组件缺失，请使用 v0.6.3 完整便携包")
 	}
 	cmd := exec.Command(filepath.Join(root, "runtime", "node.exe"), args...)
 	cmd.Dir = filepath.Join(root, "addon")

@@ -33,6 +33,19 @@ func (g *gateway) models(key string) ([]string, error) {
 	return ids, nil
 }
 
+// chooseModel 从网关返回的模型列表（按行分隔，已排序）中决定下拉框当前选中项。
+//
+// 选择优先级：
+//  1. selected 仍存在于列表 → 保持用户当前选择；
+//  2. gemini-helium → 上游 v1.19.0 起公开的 FAST 模型，也是上游管理台默认测试模型；
+//  3. gemini-hydrogen → 旧版上游（≤ v1.18）公开的 FAST ID，保留以兼容旧网关；
+//  4. gemini-auto → 上游 v1.19.0 起的 Free 档默认模型；若列表只剩非 FAST 模型时，
+//     它比按字母序取首项更可能在各类账号上可用；
+//  5. 列表首项（ids[0]）。
+//
+// 历史背景：v0.6.2 及之前默认优先 gemini-hydrogen，但上游 v1.19.0 将
+// gemini-hydrogen 降级为 gemini-helium 的兼容别名并从 /v1/models 移除，
+// 若继续只认旧 ID，默认会按字母序落到 gemini-auto，丢失原先“默认选 FAST 模型”的行为。
 func chooseModel(models, selected string) string {
 	if models == "" {
 		return ""
@@ -43,9 +56,11 @@ func chooseModel(models, selected string) string {
 			return id
 		}
 	}
-	for _, id := range ids {
-		if id == "gemini-hydrogen" {
-			return id
+	for _, preferred := range []string{"gemini-helium", "gemini-hydrogen", "gemini-auto"} {
+		for _, id := range ids {
+			if id == preferred {
+				return id
+			}
 		}
 	}
 	return ids[0]

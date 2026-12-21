@@ -1,4 +1,4 @@
-# Antigravity 自定义模型（v0.6.2，实验性可选扩展）
+# Antigravity 自定义模型（v0.6.3，实验性可选扩展）
 
 使用 [vahapogut/antigravity-add-model](https://github.com/vahapogut/antigravity-add-model) 的独立 App 安装器及 IDE 适配器。非 Google 官方功能，会改变本机 Antigravity 的运行/路由方式，可能影响更新、签名、账号使用和安全。仅在你有权使用客户端和模型服务、同意相关条款的情况下启用；不改变资格检查、登录限制或供应商额度。默认不会安装扩展，不自动改动 Antigravity，不开启第二套 Google 账号池或可选 gateway，不启用语言服务器二进制补丁。
 
@@ -8,7 +8,7 @@
 
 ## 独立 Windows App（Electron）
 
-1. 在 Manager 中正常授权可使用 Gemini 服务的账号；选择 `gemini-hydrogen` 等实际列出的模型并点击测试模型，确认成功。
+1. 在 Manager 中正常授权可使用 Gemini 服务的账号；选择 `gemini-helium`（或 `gemini-auto` 等实际列出的模型，见 README v0.6.3）并点击测试模型，确认成功。
 2. 向下滚动到 Agent 接入管理，点击「Antigravity 主模型扩展 ▾」→「独立 App · 检查兼容性」。默认查找 `%LOCALAPPDATA%\Programs\antigravity\resources\app.asar`，也能手动选择实际 `app.asar`。查看上游输出中的版本、路径及兼容性。
 3. 完全退出 Antigravity 与相关语言服务器。选择「独立 App · 安装扩展」，确认目标路径和风险。Go 再次运行上游 check，失败就不运行 apply；执行写操作前检查常见相关进程。不要同时启动客户端或更新程序。上游执行备份和安装，Manager 不自行编辑 ASAR 或备份文件。
 4. 重新打开 Antigravity，确保可以正常登录并进入 Settings → Models & Usage（旧版为 Models）→ Custom Models → Import。

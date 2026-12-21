@@ -22,7 +22,7 @@ func TestModelsAndRealRequest(t *testing.T) {
 			if r.Method != "GET" {
 				t.Error("wrong method")
 			}
-			_, _ = w.Write([]byte(`{"data":[{"id":"gemini-neon"},{"id":"gemini-hydrogen"},{"id":"gemini-neon"},{"id":"bad\nitem"}]}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":"gemini-neon"},{"id":"gemini-helium"},{"id":"gemini-neon"},{"id":"bad\nitem"}]}`))
 		case "/v1/chat/completions":
 			calls++
 			var v struct {
@@ -30,7 +30,7 @@ func TestModelsAndRealRequest(t *testing.T) {
 				Stream   bool
 				Messages []struct{ Role, Content string }
 			}
-			if r.Method != "POST" || json.NewDecoder(r.Body).Decode(&v) != nil || v.Model != "gemini-hydrogen" || v.Stream || len(v.Messages) != 1 || v.Messages[0].Role != "user" {
+			if r.Method != "POST" || json.NewDecoder(r.Body).Decode(&v) != nil || v.Model != "gemini-helium" || v.Stream || len(v.Messages) != 1 || v.Messages[0].Role != "user" {
 				t.Error("bad chat request")
 			}
 			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"你好！\nHello!"}}]}`))
@@ -42,10 +42,10 @@ func TestModelsAndRealRequest(t *testing.T) {
 	defer srv.Close()
 	g := newGateway(srv.URL)
 	ids, err := g.models("fake")
-	if err != nil || strings.Join(ids, ",") != "gemini-hydrogen,gemini-neon" || calls != 0 {
+	if err != nil || strings.Join(ids, ",") != "gemini-helium,gemini-neon" || calls != 0 {
 		t.Fatal(ids, err, calls)
 	}
-	got, err := g.testModel(context.Background(), "fake", "gemini-hydrogen")
+	got, err := g.testModel(context.Background(), "fake", "gemini-helium")
 	if err != nil || got != "你好！ Hello!" || calls != 1 {
 		t.Fatal(got, err, calls)
 	}
@@ -83,11 +83,23 @@ func TestCancelledModelRequest(t *testing.T) {
 	}
 }
 func TestModelSelectionAndAPIConfig(t *testing.T) {
-	m := "gemini-carbon\ngemini-hydrogen\ngemini-neon"
-	if chooseModel(m, "") != "gemini-hydrogen" || chooseModel(m, "gemini-neon") != "gemini-neon" || chooseModel("", "gemini-neon") != "" {
+	// 上游 v1.19.0 目录（按网关返回并排序后）：默认应选 gemini-helium（FAST）。
+	m := "gemini-auto\ngemini-carbon\ngemini-helium\ngemini-neon"
+	if chooseModel(m, "") != "gemini-helium" || chooseModel(m, "gemini-neon") != "gemini-neon" || chooseModel("", "gemini-neon") != "" {
 		t.Fatal("selection")
 	}
-	if s := apiConfig("fake", "gemini-hydrogen"); !strings.Contains(s, "http://127.0.0.1:18989/v1") || !strings.Contains(s, "Model: gemini-hydrogen") {
+	// 旧版上游只有 gemini-hydrogen（无 helium）时仍优先它，兼容旧网关。
+	if chooseModel("gemini-carbon\ngemini-hydrogen\ngemini-neon", "") != "gemini-hydrogen" {
+		t.Fatal("legacy hydrogen fallback")
+	}
+	// 列表里既无 helium 也无 hydrogen 时退回 gemini-auto，再退回首项。
+	if chooseModel("gemini-auto\ngemini-carbon\ngemini-neon", "") != "gemini-auto" {
+		t.Fatal("auto fallback")
+	}
+	if chooseModel("alpha\nbeta", "") != "alpha" {
+		t.Fatal("first fallback")
+	}
+	if s := apiConfig("fake", "gemini-helium"); !strings.Contains(s, "http://127.0.0.1:18989/v1") || !strings.Contains(s, "Model: gemini-helium") {
 		t.Fatal(s)
 	}
 	var v struct {
@@ -97,11 +109,11 @@ func TestModelSelectionAndAPIConfig(t *testing.T) {
 			Models   map[string]any
 		}
 	}
-	if json.Unmarshal([]byte(openCodeAPIConfig("gemini-hydrogen")), &v) != nil {
+	if json.Unmarshal([]byte(openCodeAPIConfig("gemini-helium")), &v) != nil {
 		t.Fatal("invalid JSON")
 	}
 	p := v.Providers["gemini-local"]
-	if p.Package != "@opencode/ai/providers/openai-compatible" || p.Settings["baseURL"] != origin+"/v1" || p.Models["gemini-hydrogen"] == nil {
+	if p.Package != "@opencode/ai/providers/openai-compatible" || p.Settings["baseURL"] != origin+"/v1" || p.Models["gemini-helium"] == nil {
 		t.Fatal(p)
 	}
 }

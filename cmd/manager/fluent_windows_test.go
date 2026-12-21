@@ -69,7 +69,7 @@ func TestNativeFluentWindow(t *testing.T) {
 	if api(u32, "IsWindowEnabled", buttons[104]) != 0 || api(u32, "IsWindowEnabled", loginBtn) == 0 {
 		t.Fatal("pre-login button state")
 	}
-	paint(view{status: "MCP 已就绪", online: true, mcp: true, key: "mock-only", models: "gemini-hydrogen\ngemini-neon"})
+	paint(view{status: "MCP 已就绪", online: true, mcp: true, key: "mock-only", models: "gemini-auto\ngemini-helium\ngemini-neon"})
 	for i, a := range agentProfiles {
 		selectAgent(i)
 		if api(u32, "IsWindowEnabled", buttons[idAgentCopy]) == 0 {
@@ -83,7 +83,7 @@ func TestNativeFluentWindow(t *testing.T) {
 		t.Fatal("copy button disabled after readiness")
 	}
 	selectAgent(0)
-	if selectedModel != "gemini-hydrogen" || api(u32, "IsWindowEnabled", buttons[idTestModel]) == 0 {
+	if selectedModel != "gemini-helium" || api(u32, "IsWindowEnabled", buttons[idTestModel]) == 0 {
 		t.Fatal("API model readiness")
 	}
 	// API continues independently of MCP.

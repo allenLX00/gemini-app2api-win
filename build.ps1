@@ -67,7 +67,7 @@ try {
 } finally { Pop-Location }
 $addonVersion = (Get-Content "$out\addon\package.json" -Raw | ConvertFrom-Json).version
 $upstreamVersion = (Get-Content "$out\gateway\package.json" -Raw | ConvertFrom-Json).version
-@("Manager=0.6.2", "AddonCommit=$addonCommit", "AddonVersion=$addonVersion", "UpstreamCommit=$commit", "UpstreamVersion=$upstreamVersion", "Node=$nodeVersion", "NodeZipSHA256=$expected", "Go=$(go version)") | Set-Content "$out\BUILDINFO.txt" -Encoding utf8
+@("Manager=0.6.3", "AddonCommit=$addonCommit", "AddonVersion=$addonVersion", "UpstreamCommit=$commit", "UpstreamVersion=$upstreamVersion", "Node=$nodeVersion", "NodeZipSHA256=$expected", "Go=$(go version)") | Set-Content "$out\BUILDINFO.txt" -Encoding utf8
 # Actual bundled gateway, without credentials or generation calls. Do not release on failure.
 $report = "$out\SMOKE-TEST.txt"
 $p = Start-Process -FilePath "$out\GeminiMCPManager.exe" -ArgumentList @('--smoke-test', ('"' + $report + '"')) -Wait -PassThru

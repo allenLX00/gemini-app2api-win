@@ -1,6 +1,13 @@
-# Gemini MCP Manager 0.6.2 · Fluent · Windows 便携版
+# Gemini MCP Manager 0.6.3 · Fluent · Windows 便携版
 
 基于 [ShawTim/gemini-app2api](https://github.com/ShawTim/gemini-app2api) 的非官方本地桌面管理器。适用个人、可信的 Windows 10/11 x64 电脑。使用自己的合格 Google 账号，遵守服务条款。不会附带账号、用户 token 或订阅额度。
+
+## v0.6.3 同步上游 v1.19.0 模型目录
+
+- 上游 v1.19.0 公开模型为 `gemini-neon`（默认）、`gemini-carbon`、`gemini-helium`（FAST）、`gemini-auto`（动态路由，Free 档默认）。`gemini-hydrogen` 已从 `/v1/models` 公开列表移除，仅作为指向 `gemini-helium` 的兼容别名；旧 `gemini-helium-low` / `gemini-flash-lite` 同样只作别名解析到 `gemini-auto`。
+- Manager「主模型 API」的默认选中模型由 `gemini-hydrogen` 改为 `gemini-helium`。连接旧版网关（列表只有 `gemini-hydrogen`）时仍优先它；两者都不存在时退回 `gemini-auto`，最后才取列表首项。已手动选择的模型只要仍在列表中就不变。
+- Free 档账号请选 `gemini-auto`：上游 v1.19.0 拒绝向确认 Free 的账号路由显式模型，并返回 `400 MODEL_REQUIRES_PAID_PLAN`。上游 v1.18.0 起显式模型（`gemini-neon` / `gemini-carbon` / `gemini-helium`）需要开启账号的 Gemini 历史记录（Apps Activity），`gemini-auto` 走无历史临时会话。
+- 网络代理、OAuth 诊断、外观、扩展与 Agent 接入逻辑本次未改动；构建仍由 GitHub Actions 从上游 `main` 取网关，实际上游版本与提交记录在包内 `BUILDINFO.txt`。
 
 ## 普通用户：只需四步
 
@@ -36,7 +43,7 @@ Agent 下拉面板仍只显示当前客户端。新增一个「Antigravity 主�
 ## v0.5.0 紧凑 Agent 面板、API 与 MCP 双模式
 
 - Agent 区只有一组操作控件。点击带下箭头的选择按钮切换客户端，状态及接入按钮随选择更新，不再逐行显示八款客户端。
-- 主模型 API 区通过 `GET /v1/models` 获取模型列表，默认优先选中 `gemini-hydrogen`（如果存在）。列表成功不代表模型可调用。手动点击「测试模型」才会向 `/v1/chat/completions` 发出一次请求；显示实际响应摘要、耗时或 HTTP 错误码。最多 90 秒，关闭窗口时取消本地请求，不保证上游已消耗额度被撤回。后台检测不发起生成请求。
+- 主模型 API 区通过 `GET /v1/models` 获取模型列表，默认优先选中 `gemini-helium`（FAST；旧版网关仍识别 `gemini-hydrogen`，详见上方 v0.6.3 说明）。列表成功不代表模型可调用。手动点击「测试模型」才会向 `/v1/chat/completions` 发出一次请求；显示实际响应摘要、耗时或 HTTP 错误码。最多 90 秒，关闭窗口时取消本地请求，不保证上游已消耗额度被撤回。后台检测不发起生成请求。
 - 复制主模型 API 配置包括 Base URL、Key 和选中的 Model ID。OpenCode V2 专用按钮生成 provider JSON，手动合并到配置后使用 `/connect` 填写密钥；不自动改写主模型或覆盖其他 provider。
 - API 模型发现和 MCP 工具发现分别判断，不要求同时成功。账号数量来自上游 overview；单账号详细额度、服务条款、OAuth 与单账号测试继续使用上游后台。
 - 无痕登录使用已安装 Edge 打开本地管理页，Google 授权由浏览器和上游完成；不保证 Google 接受每个账号的授权。
